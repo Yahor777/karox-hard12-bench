@@ -1,0 +1,135 @@
+diff --git a/tests/qasm2/test_operations.py b/tests/qasm2/test_operations.py
+index 441b6bc1..8c14ec96 100644
+--- a/tests/qasm2/test_operations.py
++++ b/tests/qasm2/test_operations.py
+@@ -51,8 +51,7 @@ def test_whitelisted_ops():
+     include 'qelib1.inc';
+     qreg q[2];
+     creg c[2];
+-    barrier q[0];
+-    barrier q[1];
++    barrier q[0], q[1];
+     reset q[0];
+     reset q[1];
+     measure q[0] -> c[0];
+diff --git a/tests/qasm3/test_barrier.py b/tests/qasm3/test_barrier.py
+index fa3456cb..67987776 100644
+--- a/tests/qasm3/test_barrier.py
++++ b/tests/qasm3/test_barrier.py
+@@ -47,23 +47,9 @@ def test_barrier():
+     qubit[2] q1;
+     qubit[3] q2;
+     qubit[1] q3;
+-    barrier q1[0];
+-    barrier q1[1];
+-    barrier q2[0];
+-    barrier q2[1];
+-    barrier q2[2];
+-    barrier q3[0];
+-    barrier q1[0];
+-    barrier q1[1];
+-    barrier q2[0];
+-    barrier q2[1];
+-    barrier q2[2];
+-    barrier q3[0];
+-    barrier q1[0];
+-    barrier q1[1];
+-    barrier q2[0];
+-    barrier q2[1];
+-    barrier q3[0];
++    barrier q1[0], q1[1], q2[0], q2[1], q2[2], q3[0];
++    barrier q1[0], q1[1], q2[0], q2[1], q2[2], q3[0];
++    barrier q1[0], q1[1], q2[0], q2[1], q3[0];
+     """
+     module = loads(qasm_str)
+     module.unroll()
+@@ -87,10 +73,7 @@ def my_function(qubit[4] a) {
+     expected_qasm = """OPENQASM 3.0;
+     include "stdgates.inc";
+     qubit[4] q;
+-    barrier q[0];
+-    barrier q[1];
+-    barrier q[2];
+-    barrier q[3];
++    barrier q[0], q[1], q[2], q[3];
+     """
+     module = loads(qasm_str)
+     module.unroll()
+diff --git a/tests/qasm3/test_device_qubits.py b/tests/qasm3/test_device_qubits.py
+index 9261e00b..d3c0eec5 100644
+--- a/tests/qasm3/test_device_qubits.py
++++ b/tests/qasm3/test_device_qubits.py
+@@ -57,9 +57,7 @@ def test_barrier():
+     expected_qasm = """OPENQASM 3.0;
+     qubit[5] __PYQASM_QUBITS__;
+     include "stdgates.inc";
+-    barrier __PYQASM_QUBITS__[2];
+-    barrier __PYQASM_QUBITS__[3];
+-    barrier __PYQASM_QUBITS__[4];
++    barrier __PYQASM_QUBITS__[2], __PYQASM_QUBITS__[3], __PYQASM_QUBITS__[4];
+     barrier __PYQASM_QUBITS__[1];
+     """
+     result = loads(qasm, device_qubits=5)
+@@ -91,6 +89,25 @@ def test_unrolled_barrier():
+     check_unrolled_qasm(dumps(result), expected_qasm)
+ 
+ 
++def test_unrolled_barrier_with_range():
++    qasm = """OPENQASM 3.0;
++    include "stdgates.inc";
++    qubit[4] q;
++    qubit[2] q2;
++    barrier q[0:2];
++    barrier q2[0:2];
++    """
++    expected_qasm = """OPENQASM 3.0;
++    qubit[6] __PYQASM_QUBITS__;
++    include "stdgates.inc";
++    barrier __PYQASM_QUBITS__[0], __PYQASM_QUBITS__[1];
++    barrier __PYQASM_QUBITS__[4], __PYQASM_QUBITS__[5];
++    """
++    result = loads(qasm, device_qubits=6)
++    result.unroll(unroll_barriers=False, consolidate_qubits=True)
++    check_unrolled_qasm(dumps(result), expected_qasm)
++
++
+ def test_measurement():
+     qasm = """OPENQASM 3.0;
+     include "stdgates.inc";
+diff --git a/tests/visualization/test_mpl_draw.py b/tests/visualization/test_mpl_draw.py
+index a76e6d57..bd281f49 100644
+--- a/tests/visualization/test_mpl_draw.py
++++ b/tests/visualization/test_mpl_draw.py
+@@ -117,6 +117,32 @@ def test_draw_qasm2_simple():
+     _check_fig(circ, fig)
+ 
+ 
++def test_draw_barriers():
++    """Test drawing barriers with various qubit patterns."""
++    qasm = """
++    OPENQASM 3.0;
++    include "stdgates.inc";
++    qubit[3] q;
++    qubit[2] r;
++    barrier q[0], q[2];
++    barrier q[0:2];
++    barrier r;
++    barrier r[0], q[1];
++    """
++    circ = loads(qasm)
++    fig = mpl_draw(circ)
++    _check_fig(circ, fig)
++
++    from matplotlib.patches import Rectangle
++
++    ax = fig.axes[0]
++    # Barriers are drawn as Rectangle patches (one per qubit line per barrier)
++    # and dashed vlines (added to collections). 4 barriers touching 2+2+2+2=8 lines total.
++    barrier_patches = [p for p in ax.patches if isinstance(p, Rectangle)]
++    assert len(barrier_patches) == 8
++    assert len(ax.collections) > 0
++
++
+ @pytest.mark.mpl_image_compare(baseline_dir="images", filename="bell.png")
+ def test_draw_bell():
+     """Test drawing a simple Bell state circuit."""

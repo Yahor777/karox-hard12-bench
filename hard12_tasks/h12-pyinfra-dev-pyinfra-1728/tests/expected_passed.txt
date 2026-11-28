@@ -1,0 +1,15 @@
+tests/test_cli/test_cli.py::TestDirectMainExecution::test_deploy_operation_direct
+tests/test_cli/test_cli.py::TestCliEagerFlags::test_print_help
+tests/test_cli/test_cli.py::TestExecCli::test_exec_command
+tests/test_cli/test_cli.py::TestExecCli::test_exec_command_with_debug_facts
+tests/test_cli/test_cli.py::TestExecCli::test_exec_command_with_debug_operations
+tests/test_cli/test_cli.py::TestExecCli::test_exec_command_with_no_wait
+tests/test_cli/test_cli.py::TestExecCli::test_exec_command_with_options
+tests/test_cli/test_cli.py::TestExecCli::test_exec_command_with_serial
+tests/test_cli/test_cli.py::TestFactCli::test_get_fact
+tests/test_cli/test_cli.py::TestFactCli::test_get_fact_with_kwargs
+tests/test_cli/test_cli.py::TestOperationCli::test_deploy_operation
+tests/test_cli/test_cli.py::TestOperationCli::test_deploy_operation_json_args
+tests/test_cli/test_cli.py::TestOperationCli::test_deploy_operation_with_all
+tests/test_cli/test_cli.py::TestOperationCli::test_invalid_operation_function
+tests/test_cli/test_cli.py::TestOperationCli::test_invalid_operation_module

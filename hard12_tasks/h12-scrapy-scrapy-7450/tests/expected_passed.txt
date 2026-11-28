@@ -1,0 +1,6 @@
+tests/test_core_downloader.py::TestContextFactory::test_no_context_sharing
+tests/test_core_downloader.py::TestContextFactory::test_no_immutable_ctx_warning
+tests/test_core_downloader.py::TestContextFactoryTLSMethod::test_setting_bad
+tests/test_core_downloader.py::TestContextFactoryTLSMethod::test_setting_none
+tests/test_core_downloader.py::TestSlot::test_repr
+tests/test_core_downloader.py::test_fetch_deprecated_spider_arg

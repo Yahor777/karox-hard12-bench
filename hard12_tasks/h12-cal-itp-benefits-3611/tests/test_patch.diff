@@ -1,0 +1,188 @@
+diff --git a/tests/pytest/conftest.py b/tests/pytest/conftest.py
+index 8df19febf9..014be9a0e9 100644
+--- a/tests/pytest/conftest.py
++++ b/tests/pytest/conftest.py
+@@ -9,7 +9,14 @@
+ from pytest_socket import disable_socket
+ 
+ from benefits.core import session
+-from benefits.core.models import EligibilityApiVerificationRequest, EnrollmentFlow, Environment, PemData, TransitAgency
++from benefits.core.models import (
++    EligibilityApiVerificationRequest,
++    EnrollmentFlow,
++    Environment,
++    PemData,
++    TransitAgency,
++    TransitAgencyGroup,
++)
+ from benefits.enrollment_littlepay.models import LittlepayConfig, LittlepayGroup
+ from benefits.enrollment_switchio.models import SwitchioConfig, SwitchioGroup
+ 
+@@ -252,6 +259,30 @@ def model_TransitAgency_inactive(model_TransitAgency):
+     return model_TransitAgency
+ 
+ 
++@pytest.fixture
++def model_TransitAgency_2():
++    agency = TransitAgency.objects.create(
++        slug="cst2",
++        short_name="TEST 2",
++        long_name="Test Transit Agency 2",
++        info_url="https://example.com/test-agency-2",
++        phone="800-555-5556",
++        active=True,
++        logo="agencies/cst.png",
++    )
++
++    return agency
++
++
++@pytest.fixture()
++def model_TransitAgencyGroup(model_TransitAgency, model_TransitAgency_2):
++    group = TransitAgencyGroup.objects.create(label="group")
++    group.transit_agencies.add(model_TransitAgency, model_TransitAgency_2)
++    group.save()
++
++    return group
++
++
+ @pytest.fixture
+ def mocked_analytics_module(mocker):
+     """
+diff --git a/tests/pytest/core/models/test_transit.py b/tests/pytest/core/models/test_transit.py
+index c7fd1b5d2e..a8c34e7b58 100644
+--- a/tests/pytest/core/models/test_transit.py
++++ b/tests/pytest/core/models/test_transit.py
+@@ -13,30 +13,6 @@
+ from benefits.routes import routes
+ 
+ 
+-@pytest.fixture
+-def model_TransitAgency_2():
+-    agency = TransitAgency.objects.create(
+-        slug="cst2",
+-        short_name="TEST 2",
+-        long_name="Test Transit Agency 2",
+-        info_url="https://example.com/test-agency-2",
+-        phone="800-555-5556",
+-        active=True,
+-        logo="agencies/cst.png",
+-    )
+-
+-    return agency
+-
+-
+-@pytest.fixture()
+-def model_TransitAgencyGroup(model_TransitAgency, model_TransitAgency_2):
+-    group = TransitAgencyGroup.objects.create(label="group")
+-    group.transit_agencies.add(model_TransitAgency, model_TransitAgency_2)
+-    group.save()
+-
+-    return group
+-
+-
+ class TestCardSchemes:
+     def test_choice_order(self):
+         expected_order = [CardSchemes.VISA, CardSchemes.MASTERCARD, CardSchemes.DISCOVER, CardSchemes.AMEX]
+diff --git a/tests/pytest/core/test_analytics.py b/tests/pytest/core/test_analytics.py
+index 03e3dee5ec..ca45a9c181 100644
+--- a/tests/pytest/core/test_analytics.py
++++ b/tests/pytest/core/test_analytics.py
+@@ -61,6 +61,16 @@ def test_Event_reads_session(app_request, mocker):
+     session_spy.flow.assert_called_once_with(app_request)
+ 
+ 
++@pytest.mark.django_db
++def test_Event_uses_passed_agency_instead_of_session(app_request, mocker, model_TransitAgency):
++    session_spy = mocker.spy(benefits.core.analytics, "session")
++
++    event = Event(app_request, "event_type", agency=model_TransitAgency)
++
++    session_spy.agency.assert_not_called()
++    assert event.event_properties["transit_agency"] == str(model_TransitAgency)
++
++
+ @pytest.mark.django_db
+ def test_Event_sets_default_event_properties(app_request, mocker):
+     update_spy = mocker.spy(benefits.core.analytics.Event, "update_event_properties")
+diff --git a/tests/pytest/enrollment/test_analytics.py b/tests/pytest/enrollment/test_analytics.py
+index a180658642..bfedd05d63 100644
+--- a/tests/pytest/enrollment/test_analytics.py
++++ b/tests/pytest/enrollment/test_analytics.py
+@@ -14,7 +14,7 @@ def test_FailedPretokenizationRequestEvent_sets_properties(app_request):
+ 
+ 
+ @pytest.mark.django_db
+-def test_ReturnedEnrollmentEvent_without_error(app_request, mocker):
++def test_ReturnedEnrollmentEvent_without_error(app_request, mocker, model_TransitAgency):
+     mock_flow = mocker.Mock()
+     mock_flow.system_name = "flow_1"
+     mocker.patch("benefits.core.session.flow", return_value=mock_flow)
+@@ -23,7 +23,7 @@ def test_ReturnedEnrollmentEvent_without_error(app_request, mocker):
+     mocker.patch("benefits.core.session.OAuthSession.claims_result", return_value=ClaimsResult(verified=mock_verified))
+ 
+     event = ReturnedEnrollmentEvent(
+-        app_request, status="success", enrollment_group="TEST GROUP", transit_processor="processor"
++        app_request, status="success", agency=model_TransitAgency, enrollment_group="TEST GROUP", transit_processor="processor"
+     )
+     assert "error_code" not in event.event_properties
+     assert "enrollment_flows" in event.event_properties
+@@ -37,6 +37,7 @@ def test_returned_success_sends_event_with_optional_data(app_request, mocker, mo
+     agency = model_TransitAgency
+     returned_success(
+         app_request,
++        agency=agency,
+         enrollment_group=model_LittlepayGroup.group_id,
+         transit_processor=agency.transit_processor,
+         extra_claims="claim",
+diff --git a/tests/pytest/enrollment/test_enrollment.py b/tests/pytest/enrollment/test_enrollment.py
+index abb1e942dc..d51747b9c2 100644
+--- a/tests/pytest/enrollment/test_enrollment.py
++++ b/tests/pytest/enrollment/test_enrollment.py
+@@ -199,6 +199,46 @@ def test_handle_enrollment_results_success_claims(
+     assert analytics_kwargs["enrollment_method"] == models.EnrollmentMethods.DIGITAL
+ 
+ 
++@pytest.mark.django_db
++@pytest.mark.usefixtures("mocked_session_agency", "mocked_session_flow", "mocked_session_group", "model_TransitAgencyGroup")
++def test_handle_enrollment_results_success_transitagencygroup(
++    mocker,
++    app_request,
++    model_EnrollmentFlow,
++    model_TransitAgency,
++    model_TransitAgency_2,
++    mocked_analytics_module,
++):
++    spy = mocker.spy(benefits.enrollment.enrollment.models.EnrollmentEvent.objects, "create")
++
++    handle_enrollment_results(app_request, Status.SUCCESS, "verified by")
++
++    expected_calls = [
++        mocker.call(
++            transit_agency=model_TransitAgency,
++            enrollment_flow=model_EnrollmentFlow,
++            enrollment_method="digital",
++            verified_by="verified by",
++            expiration_datetime=None,
++            extra_claims="",
++        ),
++        mocker.call(
++            transit_agency=model_TransitAgency_2,
++            enrollment_flow=model_EnrollmentFlow,
++            enrollment_method="digital",
++            verified_by="verified by",
++            expiration_datetime=None,
++            extra_claims="",
++        ),
++    ]
++    spy.assert_has_calls(expected_calls)
++    assert spy.call_count == 2  # assert_has_calls doesn't assert that those are the _only_ calls
++
++    assert mocked_analytics_module.returned_success.call_count == 2
++    analytics_kwargs = mocked_analytics_module.returned_success.call_args.kwargs
++    assert analytics_kwargs["agency"] == model_TransitAgency_2
++
++
+ @pytest.mark.django_db
+ @pytest.mark.usefixtures(
+     "mocked_session_agency", "mocked_session_flow", "mocked_session_group", "mocked_session_eligible", "model_LittlepayGroup"

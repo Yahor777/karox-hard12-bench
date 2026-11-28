@@ -1,0 +1,15 @@
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_ca_certificate_data
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_clean
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_client_certificate_data
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_enrollment_api_base_url
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_private_key_data
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_tokenization_api_base_url
+tests/pytest/core/admin/test_forms.py::TestBenefitsPasswordResetForm::test_recaptcha_mixin
+tests/pytest/core/admin/test_forms.py::TestBenefitsSetPasswordForm::test_recaptcha_mixin
+tests/pytest/core/admin/test_forms.py::TestTransitAgencyGroupForm::test_invalid_if_multiple_processors
+tests/pytest/core/admin/test_forms.py::TestTransitAgencyGroupForm::test_valid
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_clean_first_time_instance
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_clean_inactive_agency
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioConfig_defaults
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioGroup_by_id_matching
+tests/pytest/enrollment_switchio/test_models.py::test_SwitchioGroup_by_id_nonmatching

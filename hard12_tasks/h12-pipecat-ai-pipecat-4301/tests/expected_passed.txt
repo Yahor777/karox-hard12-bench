@@ -1,0 +1,3 @@
+tests/test_llm_service.py::TestLLMService::test_function_unregistered_between_queue_and_execute
+tests/test_llm_service.py::TestLLMService::test_missing_function_call_allows_user_mute_cleanup
+tests/test_llm_service.py::TestLLMService::test_missing_function_call_emits_terminal_result

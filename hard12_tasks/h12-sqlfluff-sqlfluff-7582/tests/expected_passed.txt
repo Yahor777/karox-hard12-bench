@@ -1,0 +1,8 @@
+test/core/linter/fix_test.py::test__fix__jinja_empty_rendering_placeholder_adjacent_to_quotes
+test/core/linter/fix_test.py::test__fix__jinja_non_empty_context_adjacent_to_quotes
+test/core/linter/fix_test.py::test__fix__generate_source_patches[tree0-templated_file0-expected_result0]
+test/core/linter/fix_test.py::test__fix__generate_source_patches[tree1-templated_file1-expected_result1]
+test/core/linter/fix_test.py::test__fix__generate_source_patches[tree2-templated_file2-expected_result2]
+test/core/linter/fix_test.py::test__fix__generate_source_patches[tree3-templated_file3-expected_result3]
+test/core/linter/fix_test.py::test__fix__generate_source_patches[tree4-templated_file4-expected_result4]
+test/core/linter/fix_test.py::test__rules_base_segments_compute_anchor_edit_info

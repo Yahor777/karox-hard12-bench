@@ -1,0 +1,168 @@
+diff --git a/opentelemetry-api/tests/attributes/test_attributes.py b/opentelemetry-api/tests/attributes/test_attributes.py
+index 8cb6f35fbce..40d04fbe7d4 100644
+--- a/opentelemetry-api/tests/attributes/test_attributes.py
++++ b/opentelemetry-api/tests/attributes/test_attributes.py
+@@ -14,6 +14,7 @@
+ 
+ # type: ignore
+ 
++import copy
+ import unittest
+ from typing import MutableSequence
+ 
+@@ -320,3 +321,30 @@ def __str__(self):
+         self.assertEqual(
+             "<DummyWSGIRequest method=GET path=/example/>", cleaned_value
+         )
++
++    def test_deepcopy(self):
++        bdict = BoundedAttributes(4, self.base, immutable=False)
++        bdict.dropped = 10
++        bdict_copy = copy.deepcopy(bdict)
++
++        for key in bdict_copy:
++            self.assertEqual(bdict_copy[key], bdict[key])
++
++        self.assertEqual(bdict_copy.dropped, bdict.dropped)
++        self.assertEqual(bdict_copy.maxlen, bdict.maxlen)
++        self.assertEqual(bdict_copy.max_value_len, bdict.max_value_len)
++
++        bdict_copy["name"] = "Bob"
++        self.assertNotEqual(bdict_copy["name"], bdict["name"])
++
++        bdict["age"] = 99
++        self.assertNotEqual(bdict["age"], bdict_copy["age"])
++
++    def test_deepcopy_preserves_immutability(self):
++        bdict = BoundedAttributes(
++            maxlen=4, attributes=self.base, immutable=True
++        )
++        bdict_copy = copy.deepcopy(bdict)
++
++        with self.assertRaises(TypeError):
++            bdict_copy["invalid"] = "invalid"
+diff --git a/opentelemetry-sdk/tests/test_util.py b/opentelemetry-sdk/tests/test_util.py
+index db6d3b57873..cd255d5992b 100644
+--- a/opentelemetry-sdk/tests/test_util.py
++++ b/opentelemetry-sdk/tests/test_util.py
+@@ -12,6 +12,7 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
++import copy
+ import unittest
+ 
+ from opentelemetry.sdk.util import BoundedList
+@@ -142,3 +143,21 @@ def test_no_limit(self):
+ 
+         for num in range(100):
+             self.assertEqual(blist[num], num)
++
++    # pylint: disable=protected-access
++    def test_deepcopy(self):
++        blist = BoundedList(maxlen=10)
++        blist.append(1)
++        blist.append([2, 3])
++        blist.dropped = 5
++
++        blist_copy = copy.deepcopy(blist)
++
++        self.assertIsNot(blist, blist_copy)
++        self.assertIsNot(blist._dq, blist_copy._dq)
++        self.assertIsNot(blist._lock, blist_copy._lock)
++        self.assertEqual(list(blist), list(blist_copy))
++        self.assertEqual(blist.dropped, blist_copy.dropped)
++        self.assertEqual(blist._dq.maxlen, blist_copy._dq.maxlen)
++        self.assertIsNot(blist[1], blist_copy[1])
++        self.assertEqual(blist[1], blist_copy[1])
+diff --git a/opentelemetry-sdk/tests/trace/test_trace.py b/opentelemetry-sdk/tests/trace/test_trace.py
+index e9a59c6cde9..d264c43c138 100644
+--- a/opentelemetry-sdk/tests/trace/test_trace.py
++++ b/opentelemetry-sdk/tests/trace/test_trace.py
+@@ -15,6 +15,7 @@
+ # pylint: disable=too-many-lines
+ # pylint: disable=no-member
+ 
++import copy
+ import shutil
+ import subprocess
+ import unittest
+@@ -58,7 +59,7 @@
+     ParentBased,
+     StaticSampler,
+ )
+-from opentelemetry.sdk.util import BoundedDict, ns_to_iso_str
++from opentelemetry.sdk.util import BoundedDict, BoundedList, ns_to_iso_str
+ from opentelemetry.sdk.util.instrumentation import InstrumentationInfo
+ from opentelemetry.test.spantestutil import (
+     get_span_with_dropped_attributes_events_links,
+@@ -708,6 +709,69 @@ def test_link_dropped_attributes(self):
+         )
+         self.assertEqual(link2.dropped_attributes, 0)
+ 
++    def test_deepcopy(self):
++        context = trace_api.SpanContext(
++            trace_id=0x000000000000000000000000DEADBEEF,
++            span_id=0x00000000DEADBEF0,
++            is_remote=False,
++        )
++        attributes = BoundedAttributes(
++            10, {"key1": "value1", "key2": 42}, immutable=False
++        )
++        events = BoundedList(10)
++        events.extend(
++            (
++                trace.Event("event1", {"ekey": "evalue"}),
++                trace.Event("event2", {"ekey2": "evalue2"}),
++            )
++        )
++
++        links = [
++            trace_api.Link(
++                context=trace_api.INVALID_SPAN_CONTEXT,
++                attributes={"lkey": "lvalue"},
++            )
++        ]
++
++        span = trace.ReadableSpan(
++            name="test-span",
++            context=context,
++            attributes=attributes,
++            events=events,
++            links=links,
++            status=Status(StatusCode.OK),
++        )
++
++        span_copy = copy.deepcopy(span)
++
++        self.assertEqual(span_copy.name, span.name)
++        self.assertEqual(span_copy.status.status_code, span.status.status_code)
++        self.assertEqual(span_copy.context.trace_id, span.context.trace_id)
++        self.assertEqual(span_copy.context.span_id, span.context.span_id)
++
++        self.assertEqual(dict(span_copy.attributes), dict(span.attributes))
++        attributes["key1"] = "mutated"
++        self.assertNotEqual(
++            span_copy.attributes["key1"], span.attributes["key1"]
++        )
++
++        self.assertEqual(len(span_copy.events), len(span.events))
++        self.assertIsNot(span_copy.events, span.events)
++        self.assertEqual(span_copy.events[0].name, span.events[0].name)
++        self.assertEqual(
++            span_copy.events[0].attributes, span.events[0].attributes
++        )
++
++        self.assertEqual(len(span_copy.links), len(span.links))
++        self.assertEqual(
++            span_copy.links[0].attributes, span.links[0].attributes
++        )
++        links[0] = trace_api.Link(
++            context=trace_api.INVALID_SPAN_CONTEXT,
++            attributes={"mutated": "link"},
++        )
++        self.assertNotIn("mutated", span_copy.links[0].attributes)
++
+ 
+ class DummyError(Exception):
+     pass

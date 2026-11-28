@@ -1,0 +1,108 @@
+diff --git a/tests/test_list_overrides.py b/tests/test_list_overrides.py
+index cd550fcad..5d5467352 100644
+--- a/tests/test_list_overrides.py
++++ b/tests/test_list_overrides.py
+@@ -70,6 +70,7 @@ def test_list_overrides_details_table(
+     assert "test-other-pkg" in result.stdout
+     assert "test-pkg" in result.stdout
+     assert "test-pkg-library" in result.stdout
++    assert "Min Release Age (days)" in result.stdout
+ 
+ 
+ def test_list_overrides_details_json(
+@@ -112,6 +113,7 @@ def test_list_overrides_details_json(
+     assert "version" in first_item
+     assert "patches" in first_item
+     assert "plugin_hooks" in first_item
++    assert "min_release_age" in first_item
+     assert "rocm" in first_item  # variant column
+ 
+ 
+@@ -148,6 +150,7 @@ def test_list_overrides_details_csv(
+     assert '"version"' in header
+     assert '"patches"' in header
+     assert '"plugin_hooks"' in header
++    assert '"min_release_age"' in header
+     assert '"rocm"' in header  # variant column
+ 
+     # Check data rows
+@@ -251,3 +254,43 @@ def test_list_overrides_warnings_without_details(
+         in result.output
+     )
+     assert "test-other-pkg" in result.output
++
++
++def test_list_overrides_min_release_age(
++    testdata_path: pathlib.Path, cli_runner: CliRunner
++) -> None:
++    """Test that min_release_age per-package override appears in --details output."""
++    overrides_dir = testdata_path / "context" / "overrides"
++    settings_file = overrides_dir / "settings.yaml"
++    settings_dir = overrides_dir / "settings"
++    patches_dir = overrides_dir / "patches"
++
++    result = cli_runner.invoke(
++        fromager,
++        [
++            "--settings-file",
++            str(settings_file),
++            "--settings-dir",
++            str(settings_dir),
++            "--patches-dir",
++            str(patches_dir),
++            "list-overrides",
++            "--details",
++            "--format",
++            "json",
++        ],
++    )
++    assert result.exit_code == 0
++
++    json_output = _extract_json_from_output(result.stdout)
++    data = json.loads(json_output)
++
++    # test-cooldown-pkg has resolver_dist.min_release_age: 7 in its settings YAML
++    test_cooldown_pkg = next(
++        item for item in data if item["package"] == "test-cooldown-pkg"
++    )
++    assert test_cooldown_pkg["min_release_age"] == "7"
++
++    # test-other-pkg has no min_release_age override — should be empty
++    test_other_pkg = next(item for item in data if item["package"] == "test-other-pkg")
++    assert test_other_pkg["min_release_age"] == ""
+diff --git a/tests/test_packagesettings.py b/tests/test_packagesettings.py
+index f8cdee7ba..b80eceae1 100644
+--- a/tests/test_packagesettings.py
++++ b/tests/test_packagesettings.py
+@@ -29,6 +29,7 @@
+ TEST_OTHER_PKG = "test-other-pkg"
+ TEST_RELATED_PKG = "test-pkg-library"
+ TEST_PREBUILT_PKG = "test-prebuilt-pkg"
++TEST_COOLDOWN_PKG = "test-cooldown-pkg"
+ 
+ FULL_EXPECTED: dict[str, typing.Any] = {
+     "annotations": {
+@@ -507,6 +508,7 @@ def test_settings_overrides(testdata_context: context.WorkContext) -> None:
+         TEST_OTHER_PKG,
+         TEST_RELATED_PKG,
+         TEST_PREBUILT_PKG,
++        TEST_COOLDOWN_PKG,
+     }
+ 
+ 
+@@ -552,6 +554,7 @@ def test_global_changelog(testdata_context: context.WorkContext) -> None:
+ 
+ def test_settings_list(testdata_context: context.WorkContext) -> None:
+     assert testdata_context.settings.list_overrides() == {
++        TEST_COOLDOWN_PKG,
+         TEST_EMPTY_PKG,
+         TEST_OTHER_PKG,
+         TEST_PKG,
+diff --git a/tests/testdata/context/overrides/settings/test_cooldown_pkg.yaml b/tests/testdata/context/overrides/settings/test_cooldown_pkg.yaml
+new file mode 100644
+index 000000000..22dd97eb9
+--- /dev/null
++++ b/tests/testdata/context/overrides/settings/test_cooldown_pkg.yaml
+@@ -0,0 +1,2 @@
++resolver_dist:
++    min_release_age: 7

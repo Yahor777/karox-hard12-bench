@@ -1,0 +1,837 @@
+diff --git a/tests/test_deploy_with_config.py b/tests/test_deploy_with_config.py
+index 8a33833c8..72f4653a4 100644
+--- a/tests/test_deploy_with_config.py
++++ b/tests/test_deploy_with_config.py
+@@ -558,12 +558,13 @@ def test_response_collection_via_config_features(self, mock_unpublish, mock_publ
+ 
+         mock_workspace_instance = MagicMock()
+         mock_workspace_instance.responses = {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        mock_workspace_instance.unpublish_responses = None
+         mock_workspace.return_value = mock_workspace_instance
+ 
+         result = deploy_with_config(str(config_file), "dev")
+ 
+         assert isinstance(result, DeploymentResult)
+-        assert result.responses == {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        assert result.responses == {"publish": {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}}
+ 
+         # Verify feature flag was restored after scope exit
+         assert "enable_response_collection" not in constants.FEATURE_FLAG
+@@ -593,6 +594,7 @@ def test_failure_with_partial_responses_via_config_features(
+ 
+         mock_workspace_instance = MagicMock()
+         mock_workspace_instance.responses = {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        mock_workspace_instance.unpublish_responses = None
+         mock_workspace.return_value = mock_workspace_instance
+ 
+         mock_unpublish.side_effect = RuntimeError("Unpublish failed")
+@@ -602,7 +604,7 @@ def test_failure_with_partial_responses_via_config_features(
+ 
+         e = exc_info.value
+         assert hasattr(e, "deployment_result")
+-        assert e.deployment_result.responses == {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        assert e.deployment_result.responses == {"publish": {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}}
+ 
+         # Verify feature flag was restored after scope exit
+         assert "enable_response_collection" not in constants.FEATURE_FLAG
+@@ -1567,6 +1569,7 @@ def test_exception_has_partial_responses_when_enabled(self, mock_unpublish, mock
+ 
+         mock_workspace_instance = MagicMock()
+         mock_workspace_instance.responses = {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        mock_workspace_instance.unpublish_responses = None
+         mock_workspace.return_value = mock_workspace_instance
+ 
+         mock_unpublish.side_effect = RuntimeError("Unpublish failed")
+@@ -1576,7 +1579,7 @@ def test_exception_has_partial_responses_when_enabled(self, mock_unpublish, mock
+ 
+         e = exc_info.value
+         assert hasattr(e, "deployment_result")
+-        assert e.deployment_result.responses == {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        assert e.deployment_result.responses == {"publish": {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}}
+ 
+     @patch("fabric_cicd.publish.FabricWorkspace")
+     @patch("fabric_cicd.publish.publish_all_items")
+@@ -1653,13 +1656,54 @@ def test_result_responses_is_dict_when_enabled(self, mock_unpublish, mock_publis
+ 
+         mock_workspace_instance = MagicMock()
+         mock_workspace_instance.responses = {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        mock_workspace_instance.unpublish_responses = None
+         mock_workspace.return_value = mock_workspace_instance
+ 
+         result = deploy_with_config(str(config_file), "dev")
+ 
+         assert isinstance(result, DeploymentResult)
+         assert isinstance(result.responses, dict)
+-        assert result.responses == {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}
++        assert result.responses == {"publish": {"Notebook": {"MyNotebook": {"body": {"id": "123"}}}}}
++
++    @patch("fabric_cicd.publish.FabricWorkspace")
++    @patch("fabric_cicd.publish.publish_all_items")
++    @patch("fabric_cicd.publish.unpublish_all_orphan_items")
++    @patch(
++        "fabric_cicd.constants.FEATURE_FLAG",
++        set(["enable_experimental_features", "enable_config_deploy", "enable_response_collection"]),
++    )
++    def test_result_responses_contains_both_publish_and_unpublish(
++        self, mock_unpublish, mock_publish, mock_workspace, tmp_path
++    ):
++        """Test that result.responses contains both publish and unpublish keys when both are collected."""
++        _ = mock_unpublish
++        _ = mock_publish
++
++        test_repo_dir = tmp_path / "test" / "path"
++        test_repo_dir.mkdir(parents=True)
++
++        config_data = {
++            "core": {
++                "workspace_id": {"dev": "77777777-7777-7777-7777-777777777777"},
++                "repository_directory": "test/path",
++            },
++        }
++        config_file = tmp_path / "config.yml"
++        with Path.open(config_file, "w") as f:
++            yaml.dump(config_data, f)
++
++        mock_workspace_instance = MagicMock()
++        mock_workspace_instance.responses = {"Notebook": {"nb1": {"body": {"id": "123"}}}}
++        mock_workspace_instance.unpublish_responses = {"Notebook": {"nb2": {"body": {"id": "456"}}}}
++        mock_workspace.return_value = mock_workspace_instance
++
++        result = deploy_with_config(str(config_file), "dev")
++
++        assert isinstance(result, DeploymentResult)
++        assert result.responses == {
++            "publish": {"Notebook": {"nb1": {"body": {"id": "123"}}}},
++            "unpublish": {"Notebook": {"nb2": {"body": {"id": "456"}}}},
++        }
+ 
+     @patch("fabric_cicd.publish.FabricWorkspace")
+     @patch("fabric_cicd.publish.publish_all_items")
+@@ -1710,24 +1754,64 @@ def test_returns_none_when_workspace_is_none(self):
+ 
+         assert _collect_responses(None, responses_enabled=True) is None
+ 
+-    def test_returns_none_when_responses_empty_dict(self):
++    def test_returns_none_when_both_responses_empty_dict(self):
++        from fabric_cicd.publish import _collect_responses
++
++        workspace = MagicMock()
++        workspace.responses = {}
++        workspace.unpublish_responses = {}
++        assert _collect_responses(workspace, responses_enabled=True) is None
++
++    def test_returns_none_when_both_responses_none(self):
++        from fabric_cicd.publish import _collect_responses
++
++        workspace = MagicMock()
++        workspace.responses = None
++        workspace.unpublish_responses = None
++        assert _collect_responses(workspace, responses_enabled=True) is None
++
++    def test_returns_none_when_responses_empty_and_unpublish_none(self):
+         from fabric_cicd.publish import _collect_responses
+ 
+         workspace = MagicMock()
+         workspace.responses = {}
++        workspace.unpublish_responses = None
+         assert _collect_responses(workspace, responses_enabled=True) is None
+ 
+-    def test_returns_responses_when_available(self):
++    def test_returns_none_when_responses_none_and_unpublish_empty(self):
++        from fabric_cicd.publish import _collect_responses
++
++        workspace = MagicMock()
++        workspace.responses = None
++        workspace.unpublish_responses = {}
++        assert _collect_responses(workspace, responses_enabled=True) is None
++
++    def test_returns_publish_only_when_publish_available(self):
+         from fabric_cicd.publish import _collect_responses
+ 
+         workspace = MagicMock()
+         workspace.responses = {"Notebook": {"nb1": {"body": {"id": "123"}}}}
++        workspace.unpublish_responses = None
+         result = _collect_responses(workspace, responses_enabled=True)
+-        assert result == {"Notebook": {"nb1": {"body": {"id": "123"}}}}
++        assert result == {"publish": {"Notebook": {"nb1": {"body": {"id": "123"}}}}}
+ 
+-    def test_returns_none_when_responses_is_none(self):
++    def test_returns_unpublish_only_when_unpublish_available(self):
+         from fabric_cicd.publish import _collect_responses
+ 
+         workspace = MagicMock()
+         workspace.responses = None
+-        assert _collect_responses(workspace, responses_enabled=True) is None
++        workspace.unpublish_responses = {"Notebook": {"nb1": {"body": {"id": "456"}}}}
++        result = _collect_responses(workspace, responses_enabled=True)
++        assert result == {"unpublish": {"Notebook": {"nb1": {"body": {"id": "456"}}}}}
++
++    def test_returns_both_when_both_available(self):
++        from fabric_cicd.publish import _collect_responses
++
++        workspace = MagicMock()
++        workspace.responses = {"Notebook": {"nb1": {"body": {"id": "123"}}}}
++        workspace.unpublish_responses = {"Notebook": {"nb2": {"body": {"id": "456"}}}}
++        result = _collect_responses(workspace, responses_enabled=True)
++        assert result == {
++            "publish": {"Notebook": {"nb1": {"body": {"id": "123"}}}},
++            "unpublish": {"Notebook": {"nb2": {"body": {"id": "456"}}}},
++        }
+diff --git a/tests/test_publish.py b/tests/test_publish.py
+index 950a8a403..b26cb308d 100644
+--- a/tests/test_publish.py
++++ b/tests/test_publish.py
+@@ -101,19 +101,6 @@ def create_test_item(base_path: Path, folder: Optional[str], name: str, item_typ
+     return item_dir
+ 
+ 
+-@pytest.fixture
+-def patched_workspace(mock_endpoint):
+-    """Context manager to patch FabricWorkspace dependencies."""
+-    with (
+-        patch("fabric_cicd.fabric_workspace.FabricEndpoint", return_value=mock_endpoint),
+-        patch.object(FabricWorkspace, "_refresh_deployed_items", new=lambda self: setattr(self, "deployed_items", {})),
+-        patch.object(
+-            FabricWorkspace, "_refresh_deployed_folders", new=lambda self: setattr(self, "deployed_folders", {})
+-        ),
+-    ):
+-        yield
+-
+-
+ # =============================================================================
+ # Basic Publishing Tests
+ # =============================================================================
+@@ -313,6 +300,190 @@ def test_unpublish_with_feature_flags_enabled(mock_endpoint, temp_workspace_dir,
+         constants.FEATURE_FLAG.update(original_flags)
+ 
+ 
++def test_unpublish_orphan_item_is_deleted(mock_endpoint, temp_workspace_dir):
++    """Test that unpublish_all_orphan_items deletes an orphaned item not in the repository."""
++    create_test_item(temp_workspace_dir, None, "KeepMe", "Notebook", "keep-me-id")
++
++    orphan_deployed = {
++        "Notebook": {
++            "KeepMe": MagicMock(guid="keep-guid"),
++            "OrphanNotebook": MagicMock(guid="orphan-guid-123"),
++        }
++    }
++    orphan_repo = {"Notebook": {"KeepMe": MagicMock()}}
++
++    unpublish_calls = []
++
++    def track_unpublish(_self, item_name, item_type):
++        unpublish_calls.append((item_name, item_type))
++
++    with (
++        patch("fabric_cicd.fabric_workspace.FabricEndpoint", return_value=mock_endpoint),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_deployed_items",
++            new=lambda self: setattr(self, "deployed_items", orphan_deployed),
++        ),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_repository_items",
++            new=lambda self: setattr(self, "repository_items", orphan_repo),
++        ),
++        patch.object(
++            FabricWorkspace, "_refresh_deployed_folders", new=lambda self: setattr(self, "deployed_folders", {})
++        ),
++        patch.object(FabricWorkspace, "_unpublish_folders", new=lambda _: None),
++        patch.object(FabricWorkspace, "_unpublish_item", new=track_unpublish),
++    ):
++        workspace = FabricWorkspace(
++            workspace_id="12345678-1234-5678-abcd-1234567890ab",
++            repository_directory=str(temp_workspace_dir),
++            item_type_in_scope=["Notebook"],
++        )
++
++        publish.unpublish_all_orphan_items(workspace)
++
++        assert len(unpublish_calls) == 1
++        assert unpublish_calls[0] == ("OrphanNotebook", "Notebook")
++
++
++def test_unpublish_orphan_excluded_by_regex(mock_endpoint, temp_workspace_dir):
++    """Test that orphaned items matching the exclude regex are NOT unpublished."""
++    create_test_item(temp_workspace_dir, None, "KeepMe", "Notebook", "keep-me-id")
++
++    orphan_deployed = {
++        "Notebook": {
++            "KeepMe": MagicMock(guid="keep-guid"),
++            "ProtectedOrphan": MagicMock(guid="protected-guid"),
++            "DeleteMe": MagicMock(guid="delete-guid"),
++        }
++    }
++    orphan_repo = {"Notebook": {"KeepMe": MagicMock()}}
++
++    unpublish_calls = []
++
++    def track_unpublish(_self, item_name, item_type):
++        unpublish_calls.append((item_name, item_type))
++
++    with (
++        patch("fabric_cicd.fabric_workspace.FabricEndpoint", return_value=mock_endpoint),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_deployed_items",
++            new=lambda self: setattr(self, "deployed_items", orphan_deployed),
++        ),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_repository_items",
++            new=lambda self: setattr(self, "repository_items", orphan_repo),
++        ),
++        patch.object(
++            FabricWorkspace, "_refresh_deployed_folders", new=lambda self: setattr(self, "deployed_folders", {})
++        ),
++        patch.object(FabricWorkspace, "_unpublish_folders", new=lambda _: None),
++        patch.object(FabricWorkspace, "_unpublish_item", new=track_unpublish),
++    ):
++        workspace = FabricWorkspace(
++            workspace_id="12345678-1234-5678-abcd-1234567890ab",
++            repository_directory=str(temp_workspace_dir),
++            item_type_in_scope=["Notebook"],
++        )
++
++        publish.unpublish_all_orphan_items(workspace, item_name_exclude_regex=r"^Protected.*")
++
++        assert ("DeleteMe", "Notebook") in unpublish_calls
++        assert ("ProtectedOrphan", "Notebook") not in unpublish_calls
++
++
++@pytest.mark.usefixtures("experimental_feature_flags")
++def test_unpublish_orphan_filtered_by_items_to_include(mock_endpoint, temp_workspace_dir):
++    """Test that items_to_include limits which orphaned items are unpublished."""
++    create_test_item(temp_workspace_dir, None, "KeepMe", "Notebook", "keep-me-id")
++
++    orphan_deployed = {
++        "Notebook": {
++            "KeepMe": MagicMock(guid="keep-guid"),
++            "TargetOrphan": MagicMock(guid="target-guid"),
++            "OtherOrphan": MagicMock(guid="other-guid"),
++        }
++    }
++    orphan_repo = {"Notebook": {"KeepMe": MagicMock()}}
++
++    unpublish_calls = []
++
++    def track_unpublish(_self, item_name, item_type):
++        unpublish_calls.append((item_name, item_type))
++
++    with (
++        patch("fabric_cicd.fabric_workspace.FabricEndpoint", return_value=mock_endpoint),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_deployed_items",
++            new=lambda self: setattr(self, "deployed_items", orphan_deployed),
++        ),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_repository_items",
++            new=lambda self: setattr(self, "repository_items", orphan_repo),
++        ),
++        patch.object(
++            FabricWorkspace, "_refresh_deployed_folders", new=lambda self: setattr(self, "deployed_folders", {})
++        ),
++        patch.object(FabricWorkspace, "_unpublish_folders", new=lambda _: None),
++        patch.object(FabricWorkspace, "_unpublish_item", new=track_unpublish),
++    ):
++        workspace = FabricWorkspace(
++            workspace_id="12345678-1234-5678-abcd-1234567890ab",
++            repository_directory=str(temp_workspace_dir),
++            item_type_in_scope=["Notebook"],
++        )
++
++        publish.unpublish_all_orphan_items(workspace, items_to_include=["TargetOrphan.Notebook"])
++
++        assert ("TargetOrphan", "Notebook") in unpublish_calls
++        assert ("OtherOrphan", "Notebook") not in unpublish_calls
++
++
++def test_unpublish_no_orphans_no_deletion(mock_endpoint, temp_workspace_dir):
++    """Test that unpublish_all_orphan_items does not call _unpublish_item when there are no orphans."""
++    create_test_item(temp_workspace_dir, None, "MyNotebook", "Notebook", "my-notebook-id")
++
++    matching_items = {"Notebook": {"MyNotebook": MagicMock(guid="my-guid")}}
++
++    unpublish_calls = []
++
++    def track_unpublish(_self, item_name, item_type):
++        unpublish_calls.append((item_name, item_type))
++
++    with (
++        patch("fabric_cicd.fabric_workspace.FabricEndpoint", return_value=mock_endpoint),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_deployed_items",
++            new=lambda self: setattr(self, "deployed_items", matching_items),
++        ),
++        patch.object(
++            FabricWorkspace,
++            "_refresh_repository_items",
++            new=lambda self: setattr(self, "repository_items", matching_items),
++        ),
++        patch.object(
++            FabricWorkspace, "_refresh_deployed_folders", new=lambda self: setattr(self, "deployed_folders", {})
++        ),
++        patch.object(FabricWorkspace, "_unpublish_folders", new=lambda _: None),
++        patch.object(FabricWorkspace, "_unpublish_item", new=track_unpublish),
++    ):
++        workspace = FabricWorkspace(
++            workspace_id="12345678-1234-5678-abcd-1234567890ab",
++            repository_directory=str(temp_workspace_dir),
++            item_type_in_scope=["Notebook"],
++        )
++
++        publish.unpublish_all_orphan_items(workspace)
++
++        assert len(unpublish_calls) == 0
++
++
+ # =============================================================================
+ # Publishing Order Tests
+ # =============================================================================
+@@ -457,34 +628,6 @@ def test_item_name_exclusion_still_works(mock_endpoint, temp_workspace_dir):
+         assert workspace.repository_items["Notebook"]["TestNotebook"].skip_publish is False
+ 
+ 
+-@pytest.mark.usefixtures("experimental_feature_flags")
+-def test_legacy_folder_exclusion_example(mock_endpoint, temp_workspace_dir):
+-    """Test the specific use case mentioned in the issue: excluding items in a 'legacy' folder."""
+-    create_test_item(temp_workspace_dir, "legacy", "FabricNotebook", "Notebook", "legacy-notebook-id")
+-    create_test_item(temp_workspace_dir, "legacy", "Model", "SemanticModel", "legacy-model-id")
+-    create_test_item(temp_workspace_dir, None, "CurrentNotebook", "Notebook", "current-notebook-id")
+-
+-    with (
+-        patch("fabric_cicd.fabric_workspace.FabricEndpoint", return_value=mock_endpoint),
+-        patch.object(FabricWorkspace, "_refresh_deployed_items", new=lambda self: setattr(self, "deployed_items", {})),
+-        patch.object(
+-            FabricWorkspace, "_refresh_deployed_folders", new=lambda self: setattr(self, "deployed_folders", {})
+-        ),
+-    ):
+-        workspace = FabricWorkspace(
+-            workspace_id="12345678-1234-5678-abcd-1234567890ab",
+-            repository_directory=str(temp_workspace_dir),
+-            item_type_in_scope=["Notebook", "SemanticModel"],
+-        )
+-
+-        exclude_regex = r"^/legacy"
+-        publish.publish_all_items(workspace, folder_path_exclude_regex=exclude_regex)
+-
+-        assert workspace.repository_items["Notebook"]["FabricNotebook"].skip_publish is True
+-        assert workspace.repository_items["SemanticModel"]["Model"].skip_publish is True
+-        assert workspace.repository_items["Notebook"]["CurrentNotebook"].skip_publish is False
+-
+-
+ # =============================================================================
+ # Folder Inclusion Tests
+ # =============================================================================
+diff --git a/tests/test_response_collection.py b/tests/test_response_collection.py
+index 9a9751c74..eea860c16 100644
+--- a/tests/test_response_collection.py
++++ b/tests/test_response_collection.py
+@@ -10,7 +10,9 @@
+ 
+ import pytest
+ 
++import fabric_cicd.constants as constants
+ import fabric_cicd.publish as publish
++from fabric_cicd import append_feature_flag
+ from fabric_cicd.fabric_workspace import FabricWorkspace
+ 
+ 
+@@ -41,6 +43,8 @@ def mock_invoke(method, url, body=None, **_kwargs):
+             return {"body": {"message": "Item metadata updated successfully"}}
+         if method == "POST" and url.endswith("/move"):
+             return {"body": {"message": "Item moved successfully"}}
++        if method == "DELETE" and "items/" in url:
++            return {"body": {}, "header": {}, "status_code": 200}
+         return {"body": {"value": [], "capacityId": "test-capacity"}}
+ 
+     mock.invoke.side_effect = mock_invoke
+@@ -84,7 +88,7 @@ def test_workspace_with_notebook(mock_endpoint):
+             patch.object(FabricWorkspace, "_refresh_repository_folders", new=lambda _: None),
+         ):
+             workspace = FabricWorkspace(
+-                workspace_id="12345678-1234-5678-abcd-1234567890ab",  # Valid GUID format
++                workspace_id="12345678-1234-5678-abcd-1234567890ab",
+                 repository_directory=str(temp_path),
+                 item_type_in_scope=["Notebook"],
+             )
+@@ -116,38 +120,45 @@ def test_workspace_with_notebook(mock_endpoint):
+             yield workspace
+ 
+ 
++# =============================================================================
++# Initialization Tests
++# =============================================================================
++
++
+ def test_responses_initialized_as_none(test_workspace_with_notebook):
+-    """Test that responses attribute is initialized as None by default."""
++    """Test that responses and unpublish_responses attributes are initialized as None by default."""
+     workspace = test_workspace_with_notebook
+     assert workspace.responses is None
++    assert workspace.unpublish_responses is None
++
++
++# =============================================================================
++# Publish Response Collection Tests
++# =============================================================================
+ 
+ 
+ def test_publish_item_without_response_collection(test_workspace_with_notebook):
+     """Test that _publish_item works normally when responses is None."""
+     workspace = test_workspace_with_notebook
+ 
+-    # Patch the internal methods that process content to avoid mock issues
+     with (
+         patch.object(workspace, "_replace_logical_ids", side_effect=lambda x: x),
+         patch.object(workspace, "_replace_parameters", side_effect=lambda file, _: file.contents),
+         patch.object(workspace, "_replace_workspace_ids", side_effect=lambda x: x),
+     ):
+         workspace._publish_item(item_name="TestNotebook", item_type="Notebook")
+-        # Should not store any responses
+         assert workspace.responses is None
++        assert workspace.unpublish_responses is None
+ 
+ 
+ def test_publish_item_with_response_collection(test_workspace_with_notebook):
+     """Test that _publish_item stores responses when feature flag is enabled."""
+     workspace = test_workspace_with_notebook
+ 
+-    # Import constants and add the feature flag
+-    import fabric_cicd.constants as constants
+-
+     constants.FEATURE_FLAG.add("enable_response_collection")
+ 
+     try:
+-        workspace.responses = {}  # Enable response collection
++        workspace.responses = {}
+ 
+         with (
+             patch.object(workspace, "_replace_logical_ids", side_effect=lambda x: x),
+@@ -156,14 +167,12 @@ def test_publish_item_with_response_collection(test_workspace_with_notebook):
+         ):
+             workspace._publish_item(item_name="TestNotebook", item_type="Notebook")
+ 
+-            # Should store the response
+             assert workspace.responses is not None
+             assert "Notebook" in workspace.responses
+             assert "TestNotebook" in workspace.responses["Notebook"]
+             response = workspace.responses["Notebook"]["TestNotebook"]
+             assert response["body"]["id"] == "mock-item-id-12345"
+     finally:
+-        # Clean up the feature flag
+         constants.FEATURE_FLAG.discard("enable_response_collection")
+ 
+ 
+@@ -181,42 +190,29 @@ def test_publish_all_items_with_feature_flag(test_workspace_with_notebook):
+     """Test that publish_all_items enables response collection when feature flag is set."""
+     workspace = test_workspace_with_notebook
+ 
+-    # Import constants and add the feature flag
+-    import fabric_cicd.constants as constants
+-
+     constants.FEATURE_FLAG.add("enable_response_collection")
+ 
+     try:
+         result = publish.publish_all_items(workspace)
+ 
+-        # Should have initialized responses as a dict
+         assert workspace.responses is not None
+         assert isinstance(workspace.responses, dict)
+-        # Should return the responses
+         assert result is workspace.responses
+     finally:
+-        # Clean up the feature flag
+         constants.FEATURE_FLAG.discard("enable_response_collection")
+ 
+ 
+ def test_workspace_responses_access_pattern(test_workspace_with_notebook):
+     """Test the recommended access pattern for responses."""
+     workspace = test_workspace_with_notebook
+-
+-    # Import constants and add the feature flag
+-    import fabric_cicd.constants as constants
+-
+     constants.FEATURE_FLAG.add("enable_response_collection")
+ 
+     try:
+-        # Enable response collection and publish
+         publish.publish_all_items(workspace)
+ 
+-        # Users can access responses directly from the workspace
+         assert hasattr(workspace, "responses")
+         assert workspace.responses is not None
+ 
+-        # Can access individual item responses
+         if workspace.responses:
+             for item_type, items in workspace.responses.items():
+                 assert isinstance(item_type, str)
+@@ -225,7 +221,6 @@ def test_workspace_responses_access_pattern(test_workspace_with_notebook):
+                     assert isinstance(item_name, str)
+                     assert isinstance(response, dict)
+     finally:
+-        # Clean up the feature flag
+         constants.FEATURE_FLAG.discard("enable_response_collection")
+ 
+ 
+@@ -233,23 +228,16 @@ def test_publish_item_skipped_no_response_stored(test_workspace_with_notebook):
+     """Test that skipped items don't store responses even when collection is enabled."""
+     workspace = test_workspace_with_notebook
+ 
+-    # Import constants and add the feature flag
+-    import fabric_cicd.constants as constants
+-
+     constants.FEATURE_FLAG.add("enable_response_collection")
+ 
+     try:
+-        workspace.responses = {}  # Enable response collection
+-        workspace.publish_item_name_exclude_regex = "TestNotebook"  # Exclude the test item
++        workspace.responses = {}
++        workspace.publish_item_name_exclude_regex = "TestNotebook"
+ 
+         workspace._publish_item(item_name="TestNotebook", item_type="Notebook")
+ 
+-        # Should not store response for skipped item
+         assert "Notebook" not in workspace.responses
+-        if "Notebook" in workspace.responses:
+-            assert "TestNotebook" not in workspace.responses["Notebook"]
+     finally:
+-        # Clean up the feature flag
+         constants.FEATURE_FLAG.discard("enable_response_collection")
+ 
+ 
+@@ -257,21 +245,223 @@ def test_append_feature_flag_enables_response_collection(test_workspace_with_not
+     """Test that using append_feature_flag enables response collection."""
+     workspace = test_workspace_with_notebook
+ 
+-    # Use the public API to enable the feature flag
+-    from fabric_cicd import append_feature_flag
+-
+     append_feature_flag("enable_response_collection")
+ 
+     try:
+         result = publish.publish_all_items(workspace)
+ 
+-        # Should have initialized responses as a dict
+         assert workspace.responses is not None
+         assert isinstance(workspace.responses, dict)
+-        # Should return the responses
+         assert result is workspace.responses
+     finally:
+-        # Clean up the feature flag
+-        import fabric_cicd.constants as constants
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++# =============================================================================
++# Unpublish Response Collection Tests
++# =============================================================================
++
++
++def test_unpublish_item_without_response_collection(test_workspace_with_notebook):
++    """Test that _unpublish_item does not store responses when collection is disabled."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {"Notebook": {"TestNotebook": MagicMock(guid="mock-guid-123")}}
++
++    workspace._unpublish_item(item_name="TestNotebook", item_type="Notebook")
++
++    assert workspace.unpublish_responses is None
++
++
++def test_unpublish_item_with_response_collection(test_workspace_with_notebook):
++    """Test that _unpublish_item stores responses in unpublish_responses."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {"Notebook": {"TestNotebook": MagicMock(guid="mock-guid-123")}}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        workspace.unpublish_responses = {}
++
++        workspace._unpublish_item(item_name="TestNotebook", item_type="Notebook")
++
++        assert "Notebook" in workspace.unpublish_responses
++        assert "TestNotebook" in workspace.unpublish_responses["Notebook"]
++    finally:
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++def test_unpublish_item_does_not_write_to_publish_responses(test_workspace_with_notebook):
++    """Test that _unpublish_item does not write to self.responses."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {"Notebook": {"TestNotebook": MagicMock(guid="mock-guid-123")}}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        workspace.responses = {"Notebook": {"ExistingItem": {"body": {"id": "existing"}}}}
++        workspace.unpublish_responses = {}
++
++        workspace._unpublish_item(item_name="TestNotebook", item_type="Notebook")
++
++        # publish responses unchanged — no TestNotebook added
++        assert "TestNotebook" not in workspace.responses.get("Notebook", {})
++        assert workspace.responses["Notebook"]["ExistingItem"]["body"]["id"] == "existing"
++    finally:
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++def test_unpublish_item_failure_does_not_store_response(test_workspace_with_notebook, mock_endpoint):
++    """Test that _unpublish_item does not store responses when the DELETE call fails."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {"Notebook": {"TestNotebook": MagicMock(guid="mock-guid-123")}}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    # Make DELETE raise an exception
++    original_side_effect = mock_endpoint.invoke.side_effect
++
++    def failing_invoke(method, url, **kwargs):
++        if method == "DELETE":
++            msg = "API error"
++            raise Exception(msg)
++        return original_side_effect(method, url, **kwargs)
++
++    mock_endpoint.invoke.side_effect = failing_invoke
++
++    try:
++        workspace.unpublish_responses = {}
++
++        workspace._unpublish_item(item_name="TestNotebook", item_type="Notebook")
++
++        # No response stored due to failure
++        assert "Notebook" not in workspace.unpublish_responses
++    finally:
++        mock_endpoint.invoke.side_effect = original_side_effect
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++def test_unpublish_all_orphan_items_no_feature_flag(test_workspace_with_notebook):
++    """Test that unpublish_all_orphan_items returns None without the feature flag."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {}
++
++    result = publish.unpublish_all_orphan_items(workspace)
++
++    assert result is None
++    assert workspace.unpublish_responses is None
++
++
++def test_unpublish_all_orphan_items_with_feature_flag(test_workspace_with_notebook):
++    """Test that unpublish_all_orphan_items initializes unpublish_responses and returns populated dict."""
++    workspace = test_workspace_with_notebook
++
++    # Set up an orphaned item: deployed but not in repository
++    orphan_deployed = {"Notebook": {"OrphanNotebook": MagicMock(guid="orphan-guid-456")}}
++    orphan_repo = {}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        assert workspace.unpublish_responses is None
++
++        with (
++            patch.object(
++                FabricWorkspace,
++                "_refresh_deployed_items",
++                new=lambda self: setattr(self, "deployed_items", orphan_deployed),
++            ),
++            patch.object(
++                FabricWorkspace,
++                "_refresh_repository_items",
++                new=lambda self: setattr(self, "repository_items", orphan_repo),
++            ),
++        ):
++            result = publish.unpublish_all_orphan_items(workspace)
++
++        assert workspace.unpublish_responses is not None
++        assert isinstance(workspace.unpublish_responses, dict)
++        assert "Notebook" in workspace.unpublish_responses
++        assert "OrphanNotebook" in workspace.unpublish_responses["Notebook"]
++        assert result is workspace.unpublish_responses
++    finally:
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++def test_unpublish_all_orphan_items_empty_returns_none(test_workspace_with_notebook):
++    """Test that unpublish_all_orphan_items returns None when no items are orphaned."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        result = publish.unpublish_all_orphan_items(workspace)
++
++        # Empty responses dict is falsy, so return value is None
++        assert result is None
++        assert workspace.unpublish_responses is not None
++        assert isinstance(workspace.unpublish_responses, dict)
++    finally:
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++# =============================================================================
++# Publish and Unpublish Response Separation Tests
++# =============================================================================
++
++
++def test_unpublish_does_not_modify_publish_responses(test_workspace_with_notebook):
++    """Test that unpublish_all_orphan_items does not modify publish responses."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        workspace.responses = {"Notebook": {"TestNotebook": {"body": {"id": "publish-response"}}}}
++
++        publish.unpublish_all_orphan_items(workspace)
++
++        # Publish responses untouched
++        assert workspace.responses["Notebook"]["TestNotebook"]["body"]["id"] == "publish-response"
++        # Unpublish responses initialized separately
++        assert workspace.unpublish_responses is not None
++        assert isinstance(workspace.unpublish_responses, dict)
++    finally:
++        constants.FEATURE_FLAG.discard("enable_response_collection")
+ 
++
++def test_publish_does_not_modify_unpublish_responses(test_workspace_with_notebook):
++    """Test that publish_all_items does not modify unpublish responses."""
++    workspace = test_workspace_with_notebook
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        workspace.unpublish_responses = {"Notebook": {"OldNotebook": {"body": {"id": "unpublish-response"}}}}
++
++        publish.publish_all_items(workspace)
++
++        # Unpublish responses untouched
++        assert workspace.unpublish_responses["Notebook"]["OldNotebook"]["body"]["id"] == "unpublish-response"
++        # Publish responses initialized separately
++        assert workspace.responses is not None
++        assert isinstance(workspace.responses, dict)
++    finally:
++        constants.FEATURE_FLAG.discard("enable_response_collection")
++
++
++def test_publish_and_unpublish_responses_are_separate_dicts(test_workspace_with_notebook):
++    """Test that publish and unpublish use separate response dictionaries."""
++    workspace = test_workspace_with_notebook
++    workspace.deployed_items = {}
++
++    constants.FEATURE_FLAG.add("enable_response_collection")
++
++    try:
++        publish.publish_all_items(workspace)
++        publish.unpublish_all_orphan_items(workspace)
++
++        assert workspace.responses is not workspace.unpublish_responses
++    finally:
+         constants.FEATURE_FLAG.discard("enable_response_collection")

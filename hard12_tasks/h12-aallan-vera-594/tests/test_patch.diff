@@ -1,0 +1,270 @@
+diff --git a/tests/conformance/ch05_capture_array_index.vera b/tests/conformance/ch05_capture_array_index.vera
+new file mode 100644
+index 000000000..ffb25d3d1
+--- /dev/null
++++ b/tests/conformance/ch05_capture_array_index.vera
+@@ -0,0 +1,95 @@
++-- Conformance: captured Array<T> indexed inside closure body (Chapter 5, #588)
++-- Tests: closure, closure_capture, array_index — exercises the IndexExpr branch
++-- in _walk_free_vars that was missing before #588.  Pre-fix: flat case caused
++-- a WASM validation failure ("unknown table 0: table index out of bounds");
++-- nested case trapped at runtime ("undefined element: out of bounds table
++-- access").  Post-fix: all three positions compile, validate, and execute
++-- correctly.
++-- ================================================================
++-- Case 1 (flat): array_map whose closure body indexes a captured
++-- outer @Array<Int>.  Every output element is the first element of
++-- the captured array (a constant projection).
++-- ================================================================
++private fn step_flat(@Array<Int> -> @Array<Int>)
++  requires(true)
++  ensures(true)
++  effects(pure)
++{
++  array_map(@Array<Int>.0, fn(@Int -> @Int) effects(pure) { @Array<Int>.0[0] })
++}
++
++-- ================================================================
++-- Case 2 (nested): array_mapi-of-array_mapi with two-level
++-- indexing through a captured @Array<Array<Int>>.  Each cell
++-- (r, c) of the output is outer[r][c] — the identity transform —
++-- so the result equals the input.
++-- ================================================================
++private fn step_nested(@Array<Array<Int>> -> @Array<Array<Int>>)
++  requires(true)
++  ensures(true)
++  effects(pure)
++{
++  array_mapi(@Array<Array<Int>>.0, fn(@Array<Int>, @Nat -> @Array<Int>) effects(pure) { array_mapi(@Array<Int>.0, fn(@Int, @Nat -> @Int) effects(pure) { @Array<Array<Int>>.0[@Nat.1][@Nat.0] }) })
++}
++
++-- ================================================================
++-- Case 3 (combined): closure body where the captured array appears
++-- both as an IndexExpr target and as an argument to array_length.
++-- This exercises the fact that the FnCall branch existed but
++-- IndexExpr was missing — both paths can co-occur in the same
++-- closure body.  For each element of the iteration array, the
++-- closure returns the captured element at index 0 plus the
++-- captured array's length.
++-- ================================================================
++private fn step_combined(@Array<Int>, @Array<Int> -> @Array<Int>)
++  requires(true)
++  ensures(true)
++  effects(pure)
++{
++  -- @Array<Int>.0 = second param (captured array), @Array<Int>.1 = first param (iterated array).
++  -- The closure captures @Array<Int>.0 (outer_idx=0) and uses it for both IndexExpr
++  -- and FnCall — this is the combined case for #588.
++  array_map(@Array<Int>.1, fn(@Int -> @Int) effects(pure) { @Array<Int>.0[0] + nat_to_int(array_length(@Array<Int>.0)) })
++}
++
++public fn main(@Unit -> @Int)
++  requires(true)
++  ensures(true)
++  effects(pure)
++{
++  -- Case 1: array = [4, 5, 6].  step_flat maps every element to arr[0] = 4.
++  -- Expect [4, 4, 4]; check length == 3 and first element == 4.
++  let @Array<Int> = [4, 5, 6];
++  let @Array<Int> = step_flat(@Array<Int>.0);
++  let @Nat = array_length(@Array<Int>.0);
++  let @Bool = nat_to_int(@Nat.0) == 3;
++  let @Int = @Array<Int>.0[0];
++  let @Bool = @Int.0 == 4;
++  -- Case 2: 2x2 grid [[0,1],[2,3]]; step_nested is identity.
++  -- Expect cell (0,0)=0, cell (1,1)=3.
++  let @Array<Array<Int>> = [[0, 1], [2, 3]];
++  let @Array<Array<Int>> = step_nested(@Array<Array<Int>>.0);
++  let @Array<Int> = @Array<Array<Int>>.0[0];
++  let @Int = @Array<Int>.0[0];
++  let @Bool = @Int.0 == 0;
++  let @Array<Int> = @Array<Array<Int>>.0[1];
++  let @Int = @Array<Int>.0[1];
++  let @Bool = @Int.0 == 3;
++  -- Case 3: captured = [5, 6], iterated = [0, 0, 0].
++  -- Each output element = captured[0] + array_length(captured) = 5 + 2 = 7.
++  -- step_combined(first_param=[5,6], second_param=[0,0,0]):
++  --   inside: @Array<Int>.0=[0,0,0] (second/iterated), @Array<Int>.1=[5,6] (first/captured).
++  let @Array<Int> = [5, 6];
++  let @Array<Int> = [0, 0, 0];
++  -- Pass [5,6] as first param, [0,0,0] as second param.
++  let @Array<Int> = step_combined(@Array<Int>.0, @Array<Int>.1);
++  let @Int = @Array<Int>.0[0];
++  let @Bool = @Int.0 == 7;
++  -- All five checks must be true.
++  let @Bool = @Bool.4 && @Bool.3 && @Bool.2 && @Bool.1 && @Bool.0;
++  if @Bool.0 then {
++    0
++  } else {
++    1
++  }
++}
+diff --git a/tests/conformance/manifest.json b/tests/conformance/manifest.json
+index 888dac5ea..1ea897019 100644
+--- a/tests/conformance/manifest.json
++++ b/tests/conformance/manifest.json
+@@ -520,6 +520,19 @@
+       "apply_fn"
+     ]
+   },
++  {
++    "id": "ch05_capture_array_index",
++    "file": "ch05_capture_array_index.vera",
++    "chapter": 5,
++    "title": "Captured Array<T> indexed inside closure body (#588)",
++    "level": "run",
++    "spec_ref": "Section 5.4",
++    "features": [
++      "closure",
++      "closure_capture",
++      "array_index"
++    ]
++  },
+   {
+     "id": "ch05_visibility",
+     "file": "ch05_visibility.vera",
+diff --git a/tests/test_runtime_traps.py b/tests/test_runtime_traps.py
+index 9be7b39b3..15c9414dd 100644
+--- a/tests/test_runtime_traps.py
++++ b/tests/test_runtime_traps.py
+@@ -1999,3 +1999,140 @@ def host_print(
+             "Expected U+FFFD replacement char where 0xc1 was; got "
+             f"{decoded[0]!r}"
+         )
++
++
++# =====================================================================
++# IO.sleep + Ctrl-C never escapes as a Python traceback
++# =====================================================================
++
++
++class TestHostSleepKeyboardInterrupt:
++    """Ctrl-C arriving during ``IO.sleep`` must surface as a clean
++    process exit (exit code 130, conventional SIGINT) rather than a
++    raw Python ``KeyboardInterrupt`` traceback escaping through
++    wasmtime's trampoline.
++
++    Same WasmTrapError-contract class as #589 (UTF-8 decode escape) —
++    discovered when a user Ctrl-C'd a Conway's Life animation that uses
++    `IO.sleep(120)` between frames.  Pre-fix the user saw:
++
++      Traceback (most recent call last):
++        File ".../wasmtime/_func.py", line 199, in trampoline
++          pyresults = func(*pyparams)
++        File ".../vera/codegen/api.py", line 1193, in host_sleep
++          time.sleep(ms / 1000.0)
++      KeyboardInterrupt
++
++    plus a follow-on macOS malloc abort during wasmtime cleanup
++    (the abort is tracked separately as a wasmtime/native interaction
++    bug; preventing the Python exception escape is the in-our-control
++    half of the fix).
++
++    Post-fix `host_sleep` catches `KeyboardInterrupt` and raises
++    `_VeraExit(130)` from None, which propagates through wasmtime's
++    trampoline and is unwrapped at the top of `execute()` as a clean
++    `ExecuteResult` with `exit_code=130`.
++    """
++
++    def test_host_sleep_uses_keyboard_interrupt_guard(self) -> None:
++        """host_sleep wraps `time.sleep` in a try/except KeyboardInterrupt
++        guard.  Source-level structural assertion; survives refactor that
++        moves the body into a helper as long as the guard remains.
++        """
++        from pathlib import Path
++        api_src = (
++            Path(__file__).parent.parent / "vera/codegen/api.py"
++        ).read_text()
++        marker = "def host_sleep("
++        idx = api_src.index(marker)
++        body = api_src[idx:idx + 1500]
++        assert "except KeyboardInterrupt:" in body, (
++            "host_sleep must catch KeyboardInterrupt so Ctrl-C during "
++            "IO.sleep doesn't escape as a raw Python traceback through "
++            "wasmtime's trampoline."
++        )
++        assert "_VeraExit(130)" in body, (
++            "host_sleep's KeyboardInterrupt handler must raise "
++            "_VeraExit(130) so execute() unwraps it as a clean "
++            "exit_code=130 (conventional SIGINT exit code)."
++        )
++
++    def test_host_sleep_keyboard_interrupt_end_to_end(self) -> None:
++        """End-to-end behavioural test: compile a real Vera program
++        that calls ``IO.sleep(...)``, monkey-patch ``time.sleep`` to
++        raise ``KeyboardInterrupt``, run via the production
++        ``execute()`` entrypoint, and assert the result surfaces as
++        ``ExecuteResult.exit_code == 130`` — not a raw Python
++        ``KeyboardInterrupt`` escaping wasmtime's trampoline.
++
++        Exercises the full import/trampoline path: WAT compile →
++        wasmtime instance → host_sleep callback (the production
++        closure, not a local mirror) → ctypes/ffi → KeyboardInterrupt
++        raised inside ``time.sleep`` → ``_VeraExit(130)`` propagates
++        through wasmtime → unwrapped by the ``_VeraExit`` chain in
++        ``execute()`` → returned as ``ExecuteResult(exit_code=130)``.
++
++        Replaced an earlier local-helper test that mirrored
++        ``host_sleep`` in test code and asserted Python's stdlib
++        behaviour rather than the production path.  CodeRabbit on
++        PR #594 correctly flagged the local-helper form as the same
++        "test-the-test" gap that #589's structural-only e2e test had
++        — fixing this one symmetrically.
++        """
++        import time as _time
++        from unittest.mock import patch
++
++        from vera.codegen import compile as compile_program, execute
++        from vera.parser import parse_to_ast
++
++        # Vera program that calls IO.sleep with a value the host will
++        # see as positive (so the guard branch fires).  IO.print
++        # before the sleep gives us a tee point in stdout to
++        # observe the program reached the sleep call.
++        source = """\
++public fn main(@Unit -> @Unit)
++  requires(true) ensures(true) effects(<IO>)
++{
++  IO.print("before sleep");
++  IO.sleep(120);
++  IO.print("after sleep")
++}
++"""
++        program = parse_to_ast(source)
++        result = compile_program(program, source=source)
++        assert result.ok, (
++            f"compile failed: "
++            f"{[d.description for d in result.diagnostics]}"
++        )
++
++        # Patch time.sleep to raise KeyboardInterrupt unconditionally
++        # — simulates the user pressing Ctrl-C the moment IO.sleep
++        # enters the host import.
++        with patch.object(_time, "sleep", side_effect=KeyboardInterrupt):
++            try:
++                exec_result = execute(result)
++            except KeyboardInterrupt:  # pragma: no cover
++                raise AssertionError(
++                    "KeyboardInterrupt escaped execute() — host_sleep "
++                    "must convert to _VeraExit(130) so the wasmtime "
++                    "trampoline doesn't surface a raw Python "
++                    "traceback (#594 / #595)."
++                ) from None
++
++        assert exec_result.exit_code == 130, (
++            f"expected exit_code=130 (SIGINT), got {exec_result.exit_code}"
++        )
++        # The IO.print("before sleep") executed before the sleep was
++        # interrupted, so the captured stdout should contain it (with
++        # output preserved across the trap, per the #522 contract).
++        assert "before sleep" in exec_result.stdout, (
++            "Pre-sleep IO.print output should be preserved in "
++            "ExecuteResult.stdout even when the program exits via "
++            "_VeraExit(130) (#522 trap-preservation contract)."
++        )
++        # The IO.print("after sleep") should NOT have executed.
++        assert "after sleep" not in exec_result.stdout, (
++            "Post-sleep IO.print should not have run; KeyboardInterrupt "
++            "during sleep must propagate as _VeraExit(130) without "
++            "letting the program continue."
++        )

@@ -1,0 +1,2 @@
+tests/test_run_with.py::test_run_with_tolerates_dangling_weakref_proxy
+tests/test_run_with.py::test_run_with_rejects_self_mount

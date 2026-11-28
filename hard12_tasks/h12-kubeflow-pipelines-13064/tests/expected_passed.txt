@@ -1,0 +1,11 @@
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_block_input_artifact
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_does_not_block_none_input_artifact
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_does_not_block_unprovided_input_artifact
+sdk/python/kfp/local/executor_input_utils_test.py::GetLocalPipelineResourceName::test
+sdk/python/kfp/local/executor_input_utils_test.py::GetLocalTaskResourceName::test
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_allow_input_artifact
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_fstring_case
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_no_inputs
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructExecutorInput::test_various_io_types
+sdk/python/kfp/local/executor_input_utils_test.py::TestConstructLocalTaskRoot::test
+sdk/python/kfp/local/executor_input_utils_test.py::TestExecutorInputToDict::test_with_ints_and_floats

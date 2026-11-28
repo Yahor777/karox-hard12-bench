@@ -1,0 +1,75 @@
+diff --git a/tests/integrations/android_sdk/AndroidSDK/test_list_installed_images.py b/tests/integrations/android_sdk/AndroidSDK/test_list_installed_images.py
+new file mode 100644
+index 000000000..a95ec1f63
+--- /dev/null
++++ b/tests/integrations/android_sdk/AndroidSDK/test_list_installed_images.py
+@@ -0,0 +1,49 @@
++import subprocess
++
++import pytest
++
++from briefcase.exceptions import BriefcaseCommandError
++
++
++def test_list_installed_system_images(mock_tools, android_sdk):
++    """Returns a set of installed system image package identifiers."""
++
++    mock_tools.subprocess.check_output.return_value = (
++        "Installed packages:\n"
++        "  Path                                    | Version | Description                    | Location\n"
++        "  -------                                 | ------- | -------                        | -------\n"
++        "  system-images;android-31;default;x86_64 | 5       | Intel x86_64 Atom System Image | system-images/android-31/default/x86_64\n"
++        "  emulator                                | 35.4.9  | Android Emulator               | emulator\n"
++    )
++
++    result = android_sdk.list_installed_system_images()
++
++    assert result == {"system-images;android-31;default;x86_64"}
++    mock_tools.subprocess.check_output.assert_called_once_with(
++        [android_sdk.sdkmanager_path, "--list_installed"],
++        env=android_sdk.env,
++    )
++
++
++def test_no_installed_system_images(mock_tools, android_sdk):
++    """If no system images are installed, an empty set is returned."""
++    mock_tools.subprocess.check_output.return_value = (
++        "Installed packages:\n"
++        "  Path                                    | Version | Description                    | Location\n"
++        "  -------                                 | ------- | -------                        | -------\n"
++        "  emulator                                | 35.4.9  | Android Emulator               | emulator\n"
++    )
++
++    result = android_sdk.list_installed_system_images()
++
++    assert result == set()
++
++
++def test_list_installed_system_images_failure(mock_tools, android_sdk):
++    """If sdkmanager fails, an error is raised."""
++    mock_tools.subprocess.check_output.side_effect = subprocess.CalledProcessError(
++        1, ""
++    )
++
++    with pytest.raises(BriefcaseCommandError):
++        android_sdk.list_installed_system_images()
+diff --git a/tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py b/tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py
+index d3a75ab12..26ca2f223 100644
+--- a/tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py
++++ b/tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py
+@@ -81,9 +81,12 @@ def test_existing_system_image(mock_tools, android_sdk):
+     # Mock the host arch
+     mock_tools.host_arch = "AMD64" if platform.system() == "Windows" else "x86_64"
+ 
+-    # Mock the existence of a system image
+-    (android_sdk.root_path / "system-images/android-31/default/x86_64").mkdir(
+-        parents=True
++    # Mock sdkmanager reporting the system image as installed
++    mock_tools.subprocess.check_output.return_value = (
++        "Installed packages:\n"
++        "  Path                                    | Version | Description                    | Location\n"
++        "  -------                                 | ------- | -------                        | -------\n"
++        "  system-images;android-31;default;x86_64 | 5       | Intel x86_64 Atom System Image | system-images/android-31/default/x86_64\n"
+     )
+ 
+     # Verify the system image that we already have

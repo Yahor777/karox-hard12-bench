@@ -1,0 +1,10 @@
+tests/test_event.py::test_ui_on_exception
+tests/test_event.py::test_chaining_events
+tests/test_event.py::test_event
+tests/test_event.py::test_event_handler_in_correct_slot
+tests/test_event.py::test_event_memory_leak
+tests/test_event.py::test_event_with_args
+tests/test_event.py::test_event_with_async_handler
+tests/test_event.py::test_exception_during_call
+tests/test_event.py::test_exception_during_emit
+tests/test_event.py::test_reconnect

@@ -1,0 +1,12 @@
+diff --git a/tests/test_cli/test_cli.py b/tests/test_cli/test_cli.py
+index 11bb115f9..76f9c6b11 100644
+--- a/tests/test_cli/test_cli.py
++++ b/tests/test_cli/test_cli.py
+@@ -175,6 +175,7 @@ def test_deploy_operation_direct(self):
+                 sudo=False,
+                 sudo_user=None,
+                 use_sudo_password=False,
++                use_sudo_login=False,
+                 su_user=None,
+                 dzdo=False,
+                 dzdo_user=None,

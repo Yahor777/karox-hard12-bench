@@ -1,0 +1,78 @@
+diff --git a/opentelemetry-sdk/tests/logs/test_export.py b/opentelemetry-sdk/tests/logs/test_export.py
+index 12909b2e225..09851365c91 100644
+--- a/opentelemetry-sdk/tests/logs/test_export.py
++++ b/opentelemetry-sdk/tests/logs/test_export.py
+@@ -161,7 +161,7 @@ def test_simple_log_record_processor_custom_level(self):
+             SeverityNumber.ERROR,
+         )
+         self.assertEqual(fatal_log_record.log_record.body, "Critical message")
+-        self.assertEqual(fatal_log_record.log_record.severity_text, "CRITICAL")
++        self.assertEqual(fatal_log_record.log_record.severity_text, "FATAL")
+         self.assertEqual(
+             fatal_log_record.log_record.severity_number, SeverityNumber.FATAL
+         )
+@@ -216,7 +216,7 @@ def test_simple_log_record_processor_trace_correlation(self):
+             self.assertEqual(
+                 sdk_record.log_record.body, "Critical message within span"
+             )
+-            self.assertEqual(sdk_record.log_record.severity_text, "CRITICAL")
++            self.assertEqual(sdk_record.log_record.severity_text, "FATAL")
+             self.assertEqual(
+                 sdk_record.log_record.severity_number, SeverityNumber.FATAL
+             )
+@@ -290,7 +290,7 @@ def test_simple_log_record_processor_different_msg_types(self):
+             ("Very high rise in temperatures across the globe", "ERROR"),
+             (
+                 "Temperature hits high 420 C in Hyderabad",
+-                "CRITICAL",
++                "FATAL",
+             ),
+             (["list", "of", "strings"], "WARN"),
+             ({"key": "value"}, "ERROR"),
+@@ -386,7 +386,7 @@ def test_simple_log_record_processor_different_msg_types_with_formatter(
+             ),
+             (
+                 "different_msg_types - CRITICAL - Temperature hits high 420 C in Hyderabad",
+-                "CRITICAL",
++                "FATAL",
+             ),
+             (
+                 "different_msg_types - WARNING - ['list', 'of', 'strings']",
+diff --git a/opentelemetry-sdk/tests/logs/test_handler.py b/opentelemetry-sdk/tests/logs/test_handler.py
+index 37de01508eb..b3b8b47d16a 100644
+--- a/opentelemetry-sdk/tests/logs/test_handler.py
++++ b/opentelemetry-sdk/tests/logs/test_handler.py
+@@ -341,7 +341,7 @@ def test_log_record_trace_correlation(self):
+                     record.log_record.body,
+                     "Critical message within span",
+                 )
+-                self.assertEqual(record.log_record.severity_text, "CRITICAL")
++                self.assertEqual(record.log_record.severity_text, "FATAL")
+                 self.assertEqual(
+                     record.log_record.severity_number,
+                     SeverityNumber.FATAL,
+@@ -374,7 +374,7 @@ def test_log_record_trace_correlation_deprecated(self):
+             self.assertEqual(
+                 record.log_record.body, "Critical message within span"
+             )
+-            self.assertEqual(record.log_record.severity_text, "CRITICAL")
++            self.assertEqual(record.log_record.severity_text, "FATAL")
+             self.assertEqual(
+                 record.log_record.severity_number, SeverityNumber.FATAL
+             )
+diff --git a/opentelemetry-sdk/tests/logs/test_multi_log_processor.py b/opentelemetry-sdk/tests/logs/test_multi_log_processor.py
+index c35ba120e37..05fc0fe03d8 100644
+--- a/opentelemetry-sdk/tests/logs/test_multi_log_processor.py
++++ b/opentelemetry-sdk/tests/logs/test_multi_log_processor.py
+@@ -94,9 +94,9 @@ def test_log_record_processor(self):
+         provider.add_log_record_processor(processor2)
+         with self.assertLogs(level=logging.CRITICAL):
+             logger.critical("Something disastrous")
+-        expected_list_1.append(("Something disastrous", "CRITICAL"))
++        expected_list_1.append(("Something disastrous", "FATAL"))
+ 
+-        expected_list_2 = [("Something disastrous", "CRITICAL")]
++        expected_list_2 = [("Something disastrous", "FATAL")]
+ 
+         self.assertEqual(logs_list_1, expected_list_1)
+         self.assertEqual(logs_list_2, expected_list_2)

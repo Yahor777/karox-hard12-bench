@@ -1,0 +1,13 @@
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_issue_29363
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_arit
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_diff
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_div
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_monoms
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_normalization
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_pow
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_repr
+sympy/polys/tests/test_puiseux.py::test_puiseux_poly_unify
+sympy/polys/tests/test_puiseux.py::test_puiseux_ring
+sympy/polys/tests/test_puiseux.py::test_puiseux_ring_attributes
+sympy/polys/tests/test_puiseux.py::test_puiseux_ring_methods

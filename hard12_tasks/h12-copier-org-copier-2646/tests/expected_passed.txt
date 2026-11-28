@@ -1,0 +1,7 @@
+tests/test_cleanup.py::test_cleanup_on_interrupt_during_git_clone
+tests/test_cleanup.py::test_cleanup
+tests/test_cleanup.py::test_cleanup_on_interrupt_during_copy_task
+tests/test_cleanup.py::test_cleanup_on_interrupt_during_update_task
+tests/test_cleanup.py::test_do_not_cleanup
+tests/test_cleanup.py::test_no_cleanup_when_folder_existed
+tests/test_cleanup.py::test_no_cleanup_when_template_in_parent_folder

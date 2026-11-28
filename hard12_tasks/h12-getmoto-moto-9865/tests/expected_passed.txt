@@ -1,0 +1,13 @@
+tests/test_s3/test_s3_utils.py::test_parse_region_from_url_dualstack
+tests/test_s3/test_s3_utils.py::test_parse_region_from_url_fips
+tests/test_s3/test_s3_utils.py::test_base_url
+tests/test_s3/test_s3_utils.py::test_checksum_crc32
+tests/test_s3/test_s3_utils.py::test_checksum_crc32c
+tests/test_s3/test_s3_utils.py::test_checksum_sha1
+tests/test_s3/test_s3_utils.py::test_checksum_sha256
+tests/test_s3/test_s3_utils.py::test_cors_utils
+tests/test_s3/test_s3_utils.py::test_force_ignore_subdomain_for_bucketnames
+tests/test_s3/test_s3_utils.py::test_localhost_bucket
+tests/test_s3/test_s3_utils.py::test_localhost_without_bucket
+tests/test_s3/test_s3_utils.py::test_parse_region_from_url
+tests/test_s3/test_s3_utils.py::test_versioned_key_store

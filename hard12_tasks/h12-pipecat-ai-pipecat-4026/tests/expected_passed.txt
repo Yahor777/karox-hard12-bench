@@ -1,0 +1,11 @@
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[http://host/v1/listen-ws://host/v1/listen-http://host/v1/listen]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[http://mydeepgram.com-ws://mydeepgram.com-http://mydeepgram.com]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[https://mydeepgram.com-wss://mydeepgram.com-https://mydeepgram.com]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[localhost:8080-wss://localhost:8080-https://localhost:8080]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[mydeepgram.com-wss://mydeepgram.com-https://mydeepgram.com]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[ws://localhost:8080-ws://localhost:8080-http://localhost:8080]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[ws://mydeepgram.com-ws://mydeepgram.com-http://mydeepgram.com]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[wss://host/v1/listen-wss://host/v1/listen-https://host/v1/listen]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[wss://localhost:443-wss://localhost:443-https://localhost:443]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls[wss://mydeepgram.com-wss://mydeepgram.com-https://mydeepgram.com]
+tests/test_deepgram_stt.py::test_derive_deepgram_urls_unknown_scheme_warns

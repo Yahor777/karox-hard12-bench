@@ -1,0 +1,31 @@
+diff --git a/tests/pytest/conftest.py b/tests/pytest/conftest.py
+index f8fab8effc..5b36c6738c 100644
+--- a/tests/pytest/conftest.py
++++ b/tests/pytest/conftest.py
+@@ -144,7 +144,6 @@ def model_LittlepayGroup(model_EnrollmentFlow, model_TransitAgency):
+ @pytest.fixture
+ def model_SwitchioGroup(model_EnrollmentFlow, model_TransitAgency):
+     return SwitchioGroup.objects.create(
+-        group_id="senior-discount",
+         enrollment_flow=model_EnrollmentFlow,
+         transit_agency=model_TransitAgency,
+     )
+diff --git a/tests/pytest/enrollment_switchio/test_enrollment.py b/tests/pytest/enrollment_switchio/test_enrollment.py
+index d0f333c468..52e9b234b1 100644
+--- a/tests/pytest/enrollment_switchio/test_enrollment.py
++++ b/tests/pytest/enrollment_switchio/test_enrollment.py
+@@ -45,12 +45,12 @@ def card_token():
+ 
+ @pytest.fixture
+ def mocked_group_expiry_no_expiry():
+-    return GroupExpiry(group="senior-discount", expiresAt=None)
++    return GroupExpiry(group="OLDER_ADULT", expiresAt=None)
+ 
+ 
+ @pytest.fixture
+ def mocked_group_expiry_with_expiry():
+-    return GroupExpiry(group="senior-discount", expiresAt="2025-01-01T00:00:00")
++    return GroupExpiry(group="OLDER_ADULT", expiresAt="2025-01-01T00:00:00")
+ 
+ 
+ @pytest.mark.django_db

@@ -1,0 +1,6 @@
+tests/utils/test_agent_card_display.py::TestDisplayAgentCard::test_empty_card_output
+tests/utils/test_agent_card_display.py::TestDisplayAgentCard::test_full_card_output
+tests/utils/test_agent_card_display.py::TestDisplayAgentCard::test_interface_without_binding_or_version_has_no_parentheses
+tests/utils/test_agent_card_display.py::TestDisplayAgentCard::test_interface_without_protocol_version_has_no_trailing_space
+tests/utils/test_agent_card_display.py::TestDisplayAgentCard::test_provider_with_url
+tests/utils/test_agent_card_display.py::TestDisplayAgentCard::test_provider_without_url_has_no_empty_parentheses

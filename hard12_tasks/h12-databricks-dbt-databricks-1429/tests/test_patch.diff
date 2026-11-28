@@ -1,0 +1,93 @@
+diff --git a/tests/unit/macros/relations/test_table_macros.py b/tests/unit/macros/relations/test_table_macros.py
+index 9b3730962..fefde871d 100644
+--- a/tests/unit/macros/relations/test_table_macros.py
++++ b/tests/unit/macros/relations/test_table_macros.py
+@@ -339,3 +339,39 @@ def test_macros_create_table_as_uniform_iceberg(self, config, template_bundle):
+             "'delta.universalFormat.enabledFormats' = 'iceberg') as select 1"
+         )
+         assert sql == expected
++
++
++class TestFileFormatClause(MacroTestBase):
++    """Regression tests for `file_format_clause` short-circuit behavior.
++
++    For non-Iceberg models, the macro must not read `adapter.behavior.use_managed_iceberg`,
++    since that access fires a BehaviorChangeEvent deprecation warning on every run.
++    """
++
++    @pytest.fixture(scope="class")
++    def template_name(self) -> str:
++        return "file_format.sql"
++
++    @pytest.fixture(scope="class")
++    def macro_folders_to_load(self) -> list:
++        return ["macros/relations", "macros"]
++
++    def test_file_format_clause_does_not_access_flag_for_non_iceberg(self, template_bundle):
++        """Non-Iceberg relations must short-circuit before reading the behavior flag."""
++
++        class ErrorOnUseManagedIcebergAccess:
++            @property
++            def use_managed_iceberg(self):
++                raise AssertionError(
++                    "use_managed_iceberg must not be accessed when table_format != 'iceberg'"
++                )
++
++        template_bundle.context["adapter"].behavior = ErrorOnUseManagedIcebergAccess()
++        catalog_relation = unity_relation(
++            table_format=constants.DEFAULT_TABLE_FORMAT,
++            file_format=constants.DELTA_FILE_FORMAT,
++        )
++
++        sql = self.run_macro(template_bundle.template, "file_format_clause", catalog_relation)
++
++        assert sql == "using delta"
+diff --git a/tests/unit/test_adapter.py b/tests/unit/test_adapter.py
+index 23ce774d8..f028e486e 100644
+--- a/tests/unit/test_adapter.py
++++ b/tests/unit/test_adapter.py
+@@ -1282,7 +1282,7 @@ def test_is_uniform_with_managed_iceberg_returns_false(
+ 
+         Native managed Iceberg tables don't use UniForm (Delta with Iceberg compatibility),
+         so they shouldn't get Delta table properties added."""
+-        adapter.behavior.use_managed_iceberg = True
++        adapter.behavior.use_managed_iceberg.setting = True
+         adapter.build_catalog_relation = Mock(
+             return_value=unity_catalog_relation_managed_iceberg_relation
+         )
+@@ -1295,7 +1295,7 @@ def test_is_uniform_with_uniform_iceberg_returns_true(
+         self, adapter, mock_config, unity_catalog_relation
+     ):
+         """Test that is_uniform returns True for UniForm Iceberg tables"""
+-        adapter.behavior.use_managed_iceberg = False  # Default
++        adapter.behavior.use_managed_iceberg.setting = False  # Default
+         adapter.build_catalog_relation = Mock(return_value=unity_catalog_relation)
+         adapter.has_capability = Mock(return_value=True)  # Has iceberg capability
+ 
+@@ -1318,7 +1318,7 @@ def test_is_uniform_with_managed_iceberg_hive_metastore_error(
+         self, adapter, mock_config, hive_catalog_relation
+     ):
+         """Test that is_uniform raises error for managed Iceberg with Hive Metastore"""
+-        adapter.behavior.use_managed_iceberg = True
++        adapter.behavior.use_managed_iceberg.setting = True
+         adapter.build_catalog_relation = Mock(return_value=hive_catalog_relation)
+         adapter.has_capability = Mock(return_value=True)  # Has iceberg capability
+ 
+@@ -1331,7 +1331,7 @@ def test_is_uniform_with_old_dbr_version_error(
+         self, adapter, mock_config, unity_catalog_relation
+     ):
+         """Test that is_uniform raises error for insufficient DBR version"""
+-        adapter.behavior.use_managed_iceberg = False
++        adapter.behavior.use_managed_iceberg.setting = False
+         adapter.build_catalog_relation = Mock(return_value=unity_catalog_relation)
+         adapter.has_capability = Mock(return_value=False)  # No ICEBERG capability
+ 
+@@ -1342,7 +1342,7 @@ def test_is_uniform_with_invalid_materialization_error(
+         self, adapter, mock_config, unity_catalog_relation
+     ):
+         """Test that is_uniform raises error for invalid materialization"""
+-        adapter.behavior.use_managed_iceberg = False
++        adapter.behavior.use_managed_iceberg.setting = False
+         adapter.build_catalog_relation = Mock(return_value=unity_catalog_relation)
+         adapter.has_capability = Mock(return_value=True)  # Has iceberg capability
+         mock_config.get.side_effect = lambda key: "view" if key == "materialized" else None

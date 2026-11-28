@@ -1,0 +1,11 @@
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_load_ssh_config
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_load_ssh_config_identity_agent
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_load_ssh_config_identity_agent_none
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_load_ssh_config_inline_comments
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_load_ssh_config_multiple_known_hosts
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_load_ssh_config_proxyjump
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfigMissing::test_load_ssh_config_no_exist
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_include_loop_ssh_config
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_invalid_ssh_config
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_missing_hostkey
+tests/test_connectors/test_sshuserclient.py::TestSSHUserConfig::test_test_paramiko_connect_kwargs

@@ -1,0 +1,4 @@
+tests/test_jinja2_undefined.py::test_invalid_value
+tests/test_jinja2_undefined.py::test_strictundefined_undefined_variable
+tests/test_jinja2_undefined.py::test_undefined
+tests/test_jinja2_undefined.py::test_default

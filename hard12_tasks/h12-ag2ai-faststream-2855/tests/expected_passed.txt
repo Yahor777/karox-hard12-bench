@@ -1,0 +1,3 @@
+tests/brokers/redis/test_consume.py::TestConsumeList::test_get_one_timeout
+tests/brokers/redis/test_consume.py::TestConsumeStream::test_consume_group
+tests/brokers/redis/test_consume.py::TestConsumeStream::test_consume_group_with_last_id

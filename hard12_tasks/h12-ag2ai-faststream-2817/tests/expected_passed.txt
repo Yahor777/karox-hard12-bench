@@ -1,0 +1,13 @@
+tests/cli/utils/test_imports.py::test_import_from_string_reraises_nested_module_not_found
+tests/cli/utils/test_imports.py::test_get_app_path[nested
+tests/cli/utils/test_imports.py::test_get_app_path[simple]
+tests/cli/utils/test_imports.py::test_get_app_path_wrong
+tests/cli/utils/test_imports.py::test_import_from_string[examples.kafka.testing:app-examples/kafka/testing.py]
+tests/cli/utils/test_imports.py::test_import_from_string[examples.nats.e01_basic:app-examples/nats/e01_basic.py]
+tests/cli/utils/test_imports.py::test_import_from_string[examples.rabbit.topic:app-examples/rabbit/topic.py]
+tests/cli/utils/test_imports.py::test_import_from_string_import_wrong
+tests/cli/utils/test_imports.py::test_import_from_string_wrong
+tests/cli/utils/test_imports.py::test_import_module[kafka
+tests/cli/utils/test_imports.py::test_import_module[nats
+tests/cli/utils/test_imports.py::test_import_module[rabbit
+tests/cli/utils/test_imports.py::test_import_wrong

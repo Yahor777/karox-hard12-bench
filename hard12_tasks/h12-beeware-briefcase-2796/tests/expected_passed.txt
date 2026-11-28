@@ -1,0 +1,13 @@
+tests/integrations/android_sdk/AndroidSDK/test_list_installed_images.py::test_list_installed_system_images
+tests/integrations/android_sdk/AndroidSDK/test_list_installed_images.py::test_list_installed_system_images_failure
+tests/integrations/android_sdk/AndroidSDK/test_list_installed_images.py::test_no_installed_system_images
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_existing_system_image
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_incompatible_abi
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_invalid_system_image[cheesecake]
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_invalid_system_image[system-image;android-31;default;anything]
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_invalid_system_image[system-images;android-31;default]
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_invalid_system_image[system-images]
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_new_system_image
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_problem_downloading_system_image
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_unsupported_abi[Linux-armv7l]
+tests/integrations/android_sdk/AndroidSDK/test_verify_system_image.py::test_unsupported_abi[Windows-arm64]
