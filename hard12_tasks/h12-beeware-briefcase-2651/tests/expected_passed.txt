@@ -1,0 +1,6 @@
+tests/commands/open/test_call.py::test_open_app_invalid
+tests/commands/open/test_call.py::test_open_app_name
+tests/commands/open/test_call.py::test_create_before_open
+tests/commands/open/test_call.py::test_open
+tests/commands/open/test_call.py::test_open_app_none_defined
+tests/commands/open/test_call.py::test_open_single

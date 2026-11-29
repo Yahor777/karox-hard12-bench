@@ -1,0 +1,41 @@
+diff --git a/opentelemetry-sdk/tests/test_configurator.py b/opentelemetry-sdk/tests/test_configurator.py
+index ec42cda6f6b..8edc9190dac 100644
+--- a/opentelemetry-sdk/tests/test_configurator.py
++++ b/opentelemetry-sdk/tests/test_configurator.py
+@@ -614,11 +614,11 @@ def setUp(self):
+ 
+         self.event_logger_provider_instance_mock = Mock()
+         self.event_logger_provider_patch = patch(
+-            "opentelemetry.sdk._configuration.EventLoggerProvider",
++            "opentelemetry.sdk._events.EventLoggerProvider",
+             return_value=self.event_logger_provider_instance_mock,
+         )
+         self.set_event_logger_provider_patch = patch(
+-            "opentelemetry.sdk._configuration.set_event_logger_provider"
++            "opentelemetry._events.set_event_logger_provider"
+         )
+ 
+         self.processor_mock = self.processor_patch.start()
+diff --git a/tests/opentelemetry-test-utils/src/opentelemetry/test/globals_test.py b/tests/opentelemetry-test-utils/src/opentelemetry/test/globals_test.py
+index c373658222b..aead8362a8b 100644
+--- a/tests/opentelemetry-test-utils/src/opentelemetry/test/globals_test.py
++++ b/tests/opentelemetry-test-utils/src/opentelemetry/test/globals_test.py
+@@ -14,7 +14,6 @@
+ 
+ import unittest
+ 
+-from opentelemetry import _events as events_api
+ from opentelemetry import trace as trace_api
+ from opentelemetry._logs import _internal as logging_api
+ from opentelemetry.metrics import _internal as metrics_api
+@@ -49,6 +48,10 @@ def reset_logging_globals() -> None:
+ # pylint: disable=protected-access
+ def reset_event_globals() -> None:
+     """WARNING: only use this for tests."""
++    from opentelemetry import (  # pylint: disable=import-outside-toplevel # noqa: PLC0415
++        _events as events_api,
++    )
++
+     events_api._EVENT_LOGGER_PROVIDER_SET_ONCE = Once()  # type: ignore[attr-defined]
+     events_api._EVENT_LOGGER_PROVIDER = None  # type: ignore[attr-defined]
+     events_api._PROXY_EVENT_LOGGER_PROVIDER = (

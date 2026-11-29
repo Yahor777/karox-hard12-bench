@@ -1,0 +1,71 @@
+diff --git a/test/integration/toolchains/cmake/test_cmaketoolchain.py b/test/integration/toolchains/cmake/test_cmaketoolchain.py
+index 6a424eac5e5..67e71c5db68 100644
+--- a/test/integration/toolchains/cmake/test_cmaketoolchain.py
++++ b/test/integration/toolchains/cmake/test_cmaketoolchain.py
+@@ -838,6 +838,29 @@ def generate(self):
+     assert 'set(FOO ON CACHE BOOL "Variable FOO conan-toolchain defined")' in toolchain
+ 
+ 
++def test_variables_escaping():
++    # https://github.com/conan-io/conan/issues/19638
++    client = TestClient()
++    conanfile = textwrap.dedent(r"""
++        from conan import ConanFile
++        from conan.tools.cmake import CMakeToolchain
++
++        class Conan(ConanFile):
++            settings = "os", "arch", "compiler", "build_type"
++            def generate(self):
++                toolchain = CMakeToolchain(self)
++                toolchain.variables["FOO"] = r"D:\new\thing\path"
++                toolchain.variables.release["BAR"] = r"C:\new\thing\path"
++                toolchain.generate()
++        """)
++    client.save({"conanfile.py": conanfile})
++    client.run("install . --name=mylib --version=1.0")
++
++    toolchain = client.load("conan_toolchain.cmake")
++    assert r'set(FOO "D:\\new\\thing\\path" CACHE STRING' in toolchain
++    assert r'set(CONAN_DEF_releaseBAR "C:\\new\\thing\\path")' in toolchain
++
++
+ def test_android_c_library():
+     client = TestClient()
+     conanfile = textwrap.dedent("""
+diff --git a/test/unittests/tools/cmake/test_cmake_test.py b/test/unittests/tools/cmake/test_cmake_test.py
+index f29f1ef0f51..d507557f3a2 100644
+--- a/test/unittests/tools/cmake/test_cmake_test.py
++++ b/test/unittests/tools/cmake/test_cmake_test.py
+@@ -7,6 +7,7 @@
+ from conan.internal.model.settings import Settings
+ from conan.test.utils.mocks import ConanFileMock
+ from conan.test.utils.test_files import temp_folder
++from conan.tools.cmake.utils import cmake_escape_value
+ 
+ 
+ @pytest.mark.parametrize("generator,target", [
+@@ -82,3 +83,24 @@ def test_run_ctest():
+     cmake = CMake(conanfile)
+     cmake.ctest(cli_args=["--schedule-random", "--quiet"])
+     assert "--schedule-random --quiet --verbose --debug --output-junit myfile" in conanfile.command
++
++
++@pytest.mark.parametrize("input_str, expected", [
++    (r"PlainString", r"PlainString"),  # Case 1: Plain strings (No change)
++    # Case 2: Individual characters (First-time escape)
++    (r"C:\Path", r"C:\\Path"),
++    (r'He said "Hi"', r'He said \"Hi\"'),
++    (r"Cost is $10", r"Cost is \$10"),
++    # Case 3: Complex mixed strings
++    (r'Mixed \path and "quote" with $VAR', r'Mixed \\path and \"quote\" with \$VAR'),
++    # Case 4: Partial escapes (Only unescaped parts get fixed)
++    (r'\"Already" and \$Already$', r'\"Already\" and \$Already\$'),
++    # Case 5: Edge cases
++    (r'TrailingSlash\\', r'TrailingSlash\\'),
++    (r"Double\\Slash", r"Double\\Slash"),
++    (r"", r""),  # Empty string
++])
++def test_cmake_escape_correctness(input_str, expected):
++    escaped = cmake_escape_value(input_str)
++    assert escaped == expected
++    assert cmake_escape_value(escaped) == expected

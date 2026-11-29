@@ -1,0 +1,74 @@
+diff --git a/tests/config/cli/test_cli_env_var.py b/tests/config/cli/test_cli_env_var.py
+index 1577b4d3f..fe321c5bd 100644
+--- a/tests/config/cli/test_cli_env_var.py
++++ b/tests/config/cli/test_cli_env_var.py
+@@ -55,6 +55,7 @@ def test_verbose_no_test() -> None:
+         "exit_and_dump_after": 0,
+         "skip_missing_interpreters": "config",
+         "skip_pkg_install": False,
++        "skip_env_install": False,
+         "recreate": False,
+         "no_recreate_provision": False,
+         "no_test": True,
+@@ -127,6 +128,7 @@ def test_env_var_exhaustive_parallel_values(
+         "site_packages": False,
+         "skip_missing_interpreters": "config",
+         "skip_pkg_install": False,
++        "skip_env_install": False,
+         "verbose": 5,
+         "work_dir": None,
+         "root_dir": None,
+diff --git a/tests/config/cli/test_cli_ini.py b/tests/config/cli/test_cli_ini.py
+index 1f0fcce2d..3142510a0 100644
+--- a/tests/config/cli/test_cli_ini.py
++++ b/tests/config/cli/test_cli_ini.py
+@@ -52,6 +52,7 @@ def default_options() -> dict[str, Any]:
+         "result_json": None,
+         "skip_missing_interpreters": "config",
+         "skip_pkg_install": False,
++        "skip_env_install": False,
+         "verbose": 2,
+         "work_dir": None,
+         "root_dir": None,
+@@ -231,6 +232,7 @@ def test_ini_exhaustive_parallel_values(core_handlers: dict[str, Callable[[State
+         "result_json": None,
+         "skip_missing_interpreters": "config",
+         "skip_pkg_install": False,
++        "skip_env_install": False,
+         "verbose": 5,
+         "work_dir": None,
+         "root_dir": None,
+diff --git a/tests/session/cmd/test_sequential.py b/tests/session/cmd/test_sequential.py
+index 5cc1583ba..5e559dbc7 100644
+--- a/tests/session/cmd/test_sequential.py
++++ b/tests/session/cmd/test_sequential.py
+@@ -385,6 +385,29 @@ def test_skip_pkg_install(tox_project: ToxProjectCreator, demo_pkg_inline: Path)
+     assert result_first.out.startswith("py: skip building and installing the package"), result_first.out
+ 
+ 
++def test_skip_env_install(tox_project: ToxProjectCreator, demo_pkg_inline: Path) -> None:
++    proj = tox_project({"tox.toml": '[env_run_base]\npackage = "wheel"\n'})
++    result = proj.run("--root", str(demo_pkg_inline), "--workdir", str(proj.path / ".tox"), "--skip-env-install")
++    result.assert_success()
++    assert "skip installing dependencies and package" in result.out
++    assert "skip building and installing the package" in result.out
++
++
++def test_skip_env_install_no_install_calls(tox_project: ToxProjectCreator, demo_pkg_inline: Path) -> None:
++    proj = tox_project({
++        "tox.toml": """
++            [env_run_base]
++            package = "wheel"
++            deps = ["setuptools"]
++        """,
++    })
++    execute_calls = proj.patch_execute(lambda r: 0 if "install" in r.run_id else None)
++    result = proj.run("--root", str(demo_pkg_inline), "--workdir", str(proj.path / ".tox"), "--skip-env-install")
++    result.assert_success()
++    calls = [(i[0][0].conf.name, i[0][3].run_id) for i in execute_calls.call_args_list]
++    assert not any(run_id.startswith("install") for _, run_id in calls)
++
++
+ def test_skip_develop_mode(tox_project: ToxProjectCreator, demo_pkg_setuptools: Path) -> None:
+     proj = tox_project({"tox.ini": "[testenv]\npackage=wheel\n"})
+     execute_calls = proj.patch_execute(lambda r: 0 if "install" in r.run_id else None)

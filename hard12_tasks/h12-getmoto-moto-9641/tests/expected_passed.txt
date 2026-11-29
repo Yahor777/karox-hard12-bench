@@ -1,0 +1,7 @@
+tests/test_logs/test_integration.py::test_put_subscription_filter_with_loggroup
+tests/test_logs/test_integration.py::test_delete_subscription_filter
+tests/test_logs/test_integration.py::test_delete_subscription_filter_errors
+tests/test_logs/test_integration.py::test_put_subscription_filter_errors
+tests/test_logs/test_integration.py::test_put_subscription_filter_update
+tests/test_logs/test_integration.py::test_put_subscription_filter_with_firehose
+tests/test_logs/test_integration.py::test_put_subscription_filter_with_kinesis

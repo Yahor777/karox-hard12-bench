@@ -1,0 +1,91 @@
+diff --git a/tests/test_codegen.py b/tests/test_codegen.py
+index c206f1612..7d93c4abe 100644
+--- a/tests/test_codegen.py
++++ b/tests/test_codegen.py
+@@ -2907,6 +2907,68 @@ def test_array_fn_param_compiles(self) -> None:
+         assert "(param $p0_len i32)" in result.wat
+ 
+ 
++# =====================================================================
++# User-defined functions shadow built-in intrinsics (#154)
++# =====================================================================
++
++
++class TestBuiltinShadowing:
++    """User-defined functions take priority over built-in intrinsics."""
++
++    def test_user_length_over_adt(self) -> None:
++        """User-defined length() over a recursive ADT compiles and runs."""
++        src = """
++private data List<T> { Nil, Cons(T, List<T>) }
++
++private fn length(@List<Int> -> @Nat)
++  requires(true) ensures(@Nat.result >= 0)
++  decreases(@List<Int>.0) effects(pure)
++{
++  match @List<Int>.0 {
++    Nil -> 0,
++    Cons(@Int, @List<Int>) -> 1 + length(@List<Int>.0)
++  }
++}
++
++public fn f(-> @Int) requires(true) ensures(true) effects(pure) {
++  let @List<Int> = Cons(1, Cons(2, Cons(3, Nil)));
++  length(@List<Int>.0)
++}
++"""
++        assert _run(src) == 3
++
++    def test_user_length_single_element(self) -> None:
++        """User-defined length returns 1 for a single-element list."""
++        src = """
++private data List<T> { Nil, Cons(T, List<T>) }
++
++private fn length(@List<Int> -> @Nat)
++  requires(true) ensures(@Nat.result >= 0)
++  decreases(@List<Int>.0) effects(pure)
++{
++  match @List<Int>.0 {
++    Nil -> 0,
++    Cons(@Int, @List<Int>) -> 1 + length(@List<Int>.0)
++  }
++}
++
++public fn f(-> @Int) requires(true) ensures(true) effects(pure) {
++  length(Cons(42, Nil))
++}
++"""
++        assert _run(src) == 1
++
++    def test_builtin_length_still_works(self) -> None:
++        """Array length built-in works when no user-defined length exists."""
++        src = """
++public fn f(-> @Int) requires(true) ensures(true) effects(pure) {
++  let @Array<Int> = [10, 20, 30];
++  length(@Array<Int>.0)
++}
++"""
++        assert _run(src) == 3
++
++
+ # =====================================================================
+ # C6l: Assert and assume
+ # =====================================================================
+diff --git a/tests/test_codegen_monomorphize.py b/tests/test_codegen_monomorphize.py
+index 39b4aac20..f248a9eaf 100644
+--- a/tests/test_codegen_monomorphize.py
++++ b/tests/test_codegen_monomorphize.py
+@@ -352,9 +352,10 @@ def test_generics_example_file(self) -> None:
+         assert result.ok
+ 
+     def test_list_ops_example_file(self) -> None:
+-        """examples/list_ops.vera still compiles (concrete, not generic)."""
++        """examples/list_ops.vera compiles and runs correctly (#154)."""
+         from pathlib import Path
+         path = Path(__file__).parent.parent / "examples" / "list_ops.vera"
+         source = path.read_text()
+-        result = _compile(source)
+-        assert result.ok
++        result = _compile_ok(source)
++        exec_result = execute(result, fn_name="test_list")
++        assert exec_result.value == 60

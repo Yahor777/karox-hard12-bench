@@ -1,0 +1,15 @@
+test/test_consistency_check.py::test_transformer_types_consistency_fail[strict0]
+test/test_consistency_check.py::test_transformer_types_consistency_fail[strict1]
+test/test_consistency_check.py::test_transformer_types_consistency_non_stochastic
+test/test_consistency_check.py::test_transformer_types_consistency_pass
+test/test_stochastic.py::test_apply_transformer_types_with_scenarios
+test/test_consistency_check.py::test_check_for_unknown_buses_when_adding
+test/test_consistency_check.py::test_line_types_consistency[strict0]
+test/test_consistency_check.py::test_line_types_consistency[strict1]
+test/test_consistency_check.py::test_line_types_consistency_non_stochastic
+test/test_consistency_check.py::test_line_types_consistency_pass
+test/test_consistency_check.py::test_nans_in_capacity_limits[strict1]
+test/test_consistency_check.py::test_unknown_carriers[strict1]
+test/test_consistency_check.py::test_unknown_check
+test/test_stochastic.py::test_slack_bus_consistency_check
+test/test_stochastic.py::test_slack_bus_consistency_check_passes

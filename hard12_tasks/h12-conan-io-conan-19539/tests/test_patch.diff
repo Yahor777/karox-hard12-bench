@@ -1,0 +1,80 @@
+diff --git a/test/functional/toolchains/cmake/test_cps.py b/test/functional/toolchains/cmake/test_cps.py
+index 527044e134e..f136ac75eba 100644
+--- a/test/functional/toolchains/cmake/test_cps.py
++++ b/test/functional/toolchains/cmake/test_cps.py
+@@ -62,6 +62,8 @@ def package_info(self):
+                     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+                     $<INSTALL_INTERFACE:include>)
+ 
++        target_compile_definitions(mypkg PUBLIC FOO BAR=42)
++
+         set_target_properties(mypkg PROPERTIES PUBLIC_HEADER "include/mypkg.h")
+         install(TARGETS mypkg EXPORT mypkg)
+ 
+@@ -103,6 +105,7 @@ def requirements(self):
+                 self.requires(self.tested_reference_str)
+ 
+             def generate(self):
++                self.output.info(f"Dep defines: {self.dependencies[self.tested_reference_str].cpp_info.defines}")
+                 deps = CMakeConfigDeps(self)
+                 deps.set_property("mypkg", "cmake_find_mode", "none")
+                 deps.generate()
+@@ -123,10 +126,16 @@ def test(self):
+                     self.run(cmd, env="conanrun")
+             """)
+     shutil.rmtree(os.path.join(c.current_folder, "test_package", "build"))
++    example_cpp = c.load(os.path.join("test_package", "src", "example.cpp"))
++    example_cpp = example_cpp.replace("#include <string>", '#include <string>\n#include <iostream>')
++    example_cpp = example_cpp.replace("mypkg();", 'mypkg();\nstd::cout << "BAR: " << BAR << std::endl;')
+     c.save({"test_package/conanfile.py": test_conanfile,
+-            "test_package/CMakeLists.txt": test_cmake})
++            "test_package/CMakeLists.txt": test_cmake,
++            "test_package/src/example.cpp": example_cpp})
+     c.run(f"create {shared_arg} --build=never")
+     assert "mypkg/0.1: Hello World Release!" in c.out
++    assert "Dep defines: ['BAR=42', 'FOO']" in c.out
++    assert "BAR: 42" in c.out
+ 
+ 
+ @pytest.mark.tool("cmake", "4.2")
+diff --git a/test/integration/cps/test_cps.py b/test/integration/cps/test_cps.py
+index 6dfbcee5338..992634f32b2 100644
+--- a/test/integration/cps/test_cps.py
++++ b/test/integration/cps/test_cps.py
+@@ -194,7 +194,8 @@ def test_cps_merge():
+         "components": {
+             "mypkg":{
+                 "includes": ["@prefix@/include"],
+-                "type": "archive"
++                "type": "archive",
++                "definitions": { "*": {"MY_DEFINE": null }}
+             }
+         },
+         "cps_path": "@prefix@/cps",
+@@ -222,6 +223,7 @@ def test_cps_merge():
+     assert mypkg["location"] == "@prefix@/lib/mypkg.lib"
+     assert mypkg["type"] == "archive"
+     assert mypkg["link_languages"] == ["cpp"]
++    assert mypkg["definitions"] == {'*': {'MY_DEFINE': None}}
+ 
+ 
+ def test_extended_cpp_info():
+@@ -231,10 +233,12 @@ def test_extended_cpp_info():
+         class Pkg(ConanFile):
+             name = "pkg"
+             version = "0.1"
++            languages = ["C++"]
+             def package_info(self):
+                 self.cpp_info.libs = ["mylib"]
+                 self.cpp_info.location = "my_custom_location"
+                 self.cpp_info.type = "static-library"
++                self.cpp_info.defines = ["MY_DEFINE", "MY_OTHER_DEFINE=1"]
+             """)
+     c.save({"conanfile.py": conanfile})
+     c.run("create .")
+@@ -248,3 +252,5 @@ def package_info(self):
+     pkg_comp = pkg["components"]["pkg"]
+     assert pkg_comp["type"] == "archive"
+     assert pkg_comp["location"] == "my_custom_location"
++    assert pkg_comp["link_languages"] == ["cpp"]
++    assert pkg_comp["definitions"] == {'cpp': {'MY_DEFINE': None, 'MY_OTHER_DEFINE': '1'}}

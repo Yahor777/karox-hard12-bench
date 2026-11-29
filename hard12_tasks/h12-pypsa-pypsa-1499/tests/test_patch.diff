@@ -1,0 +1,129 @@
+diff --git a/test/test_consistency_check.py b/test/test_consistency_check.py
+index 7a1de0fca..f91988175 100644
+--- a/test/test_consistency_check.py
++++ b/test/test_consistency_check.py
+@@ -5,6 +5,7 @@
+ import os
+ 
+ import numpy as np
++import pandas as pd
+ import pytest
+ 
+ import pypsa
+@@ -401,6 +402,80 @@ def test_line_types_consistency_non_stochastic():
+     pypsa.consistency.check_line_types_consistency(n, strict=True)
+ 
+ 
++@pytest.mark.parametrize("strict", [[], ["transformer_types"]])
++def test_transformer_types_consistency_fail(caplog, strict):
++    """
++    Test that the consistency check fails when transformer_types differ across scenarios.
++    """
++    n = pypsa.Network()
++    n.add("Bus", "bus1", v_nom=220)
++    n.add("Bus", "bus2", v_nom=110)
++
++    n.set_scenarios({"s1": 0.5, "s2": 0.5})
++
++    transformer_types_data = {
++        ("s1", "type1"): {"s_nom": 100, "vsc": 12.0, "vscr": 0.26, "pfe": 55},
++        ("s2", "type1"): {"s_nom": 150, "vsc": 15.0, "vscr": 0.30, "pfe": 65},
++    }
++
++    transformer_types_df = pd.DataFrame.from_dict(
++        transformer_types_data, orient="index"
++    )
++    transformer_types_df.index = pd.MultiIndex.from_tuples(
++        transformer_types_df.index, names=["scenario", "type"]
++    )
++
++    n.c.transformer_types.static = transformer_types_df
++
++    if strict and "transformer_types" in strict:
++        with pytest.raises(pypsa.consistency.ConsistencyError):
++            pypsa.consistency.check_transformer_types_consistency(n, strict=True)
++    else:
++        pypsa.consistency.check_transformer_types_consistency(n, strict=False)
++        assert caplog.records[-1].levelname == "WARNING"
++
++
++def test_transformer_types_consistency_pass():
++    """
++    Test that the consistency check passes when transformer_types are identical across scenarios.
++    """
++    n = pypsa.Network()
++    n.add("Bus", "bus1", v_nom=220)
++    n.add("Bus", "bus2", v_nom=110)
++
++    n.set_scenarios({"s1": 0.5, "s2": 0.5})
++
++    transformer_types_data = {
++        ("s1", "type1"): {"s_nom": 100, "vsc": 12.0, "vscr": 0.26, "pfe": 55},
++        ("s2", "type1"): {"s_nom": 100, "vsc": 12.0, "vscr": 0.26, "pfe": 55},
++    }
++
++    transformer_types_df = pd.DataFrame.from_dict(
++        transformer_types_data, orient="index"
++    )
++    transformer_types_df.index = pd.MultiIndex.from_tuples(
++        transformer_types_df.index, names=["scenario", "type"]
++    )
++
++    n.c.transformer_types.static = transformer_types_df
++
++    pypsa.consistency.check_transformer_types_consistency(n, strict=True)
++
++
++def test_transformer_types_consistency_non_stochastic():
++    """
++    Test that the consistency check is skipped for non-stochastic networks.
++    """
++    n = pypsa.Network()
++    n.add("Bus", "bus1", v_nom=220)
++    n.add("Bus", "bus2", v_nom=110)
++
++    n.add("TransformerType", "type1", s_nom=100, vsc=12.0, vscr=0.26, pfe=55)
++    n.add("TransformerType", "type2", s_nom=160, vsc=12.2, vscr=0.25, pfe=60)
++
++    pypsa.consistency.check_transformer_types_consistency(n, strict=True)
++
++
+ @pytest.mark.parametrize("strict", [[], ["unknown_buses"]])
+ def test_check_for_unknown_buses(caplog, strict):
+     """Test check_for_unknown_buses via consistency_check(): GlobalConstraint/Link empty buses OK, invalid warns."""
+diff --git a/test/test_stochastic.py b/test/test_stochastic.py
+index 7ce6b19f9..50c3a8844 100644
+--- a/test/test_stochastic.py
++++ b/test/test_stochastic.py
+@@ -85,6 +85,31 @@ def test_calculate_dependent_values(ac_dc_stochastic: pypsa.Network):
+     assert n.c.lines.static.x_pu_eff.notnull().all()
+ 
+ 
++def test_apply_transformer_types_with_scenarios():
++    """
++    Test that apply_transformer_types works correctly with broadcasted transformer
++    types in stochastic networks.
++
++    @TODO update test once properties are implemented and types are no longer broadcasted.
++    """
++    n = pypsa.Network()
++    n.add("Bus", "bus1", v_nom=220, carrier="AC")
++    n.add("Bus", "bus2", v_nom=110, carrier="AC")
++    n.add("Transformer", "trafo", bus0="bus1", bus1="bus2", type="100 MVA 220/110 kV")
++
++    # Set up scenarios - this broadcasts transformer_types with scenario index
++    n.set_scenarios(["low", "high"])
++
++    # This should not raise "type does not exist in n.transformer_types"
++    n.calculate_dependent_values()
++
++    # Verify transformer parameters were correctly computed from type
++    trafo = n.c.transformers.static
++    assert trafo.s_nom.notnull().all()
++    assert trafo.x.notnull().all()
++    assert trafo.r.notnull().all()
++
++
+ def test_determine_network_topology(ac_dc_stochastic: pypsa.Network):
+     """
+     Test the determination of network topology in a stochastic network.

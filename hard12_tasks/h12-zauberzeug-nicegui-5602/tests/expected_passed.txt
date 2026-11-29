@@ -1,0 +1,4 @@
+tests/test_dialog.py::test_dialog_in_menu
+tests/test_dialog.py::test_await_dialog
+tests/test_dialog.py::test_dialog_scroll_behavior
+tests/test_dialog.py::test_open_close_dialog

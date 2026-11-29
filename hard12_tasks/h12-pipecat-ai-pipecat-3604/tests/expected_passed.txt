@@ -1,0 +1,8 @@
+tests/test_ivr_navigation.py::TestIVRNavigation::test_normal_text_passthrough
+tests/test_ivr_navigation.py::TestIVRNavigation::test_basic_dtmf_navigation
+tests/test_ivr_navigation.py::TestIVRNavigation::test_ivr_completed
+tests/test_ivr_navigation.py::TestIVRNavigation::test_ivr_stuck
+tests/test_ivr_navigation.py::TestIVRNavigation::test_ivr_wait
+tests/test_ivr_navigation.py::TestIVRNavigation::test_multiple_dtmf_navigation
+tests/test_ivr_navigation.py::TestIVRNavigation::test_switch_to_conversation_mode
+tests/test_ivr_navigation.py::TestIVRNavigation::test_switch_to_ivr_mode

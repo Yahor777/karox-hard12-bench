@@ -1,0 +1,2 @@
+tests/test_cmdline_crawl_with_pipeline/__init__.py::TestCmdlineCrawlPipeline::test_exception_at_open_spider_in_pipeline
+tests/test_cmdline_crawl_with_pipeline/__init__.py::TestCmdlineCrawlPipeline::test_open_spider_normally_in_pipeline

@@ -1,0 +1,10 @@
+tests/pytest/enrollment/test_views.py::TestRetryView::test_get
+tests/pytest/enrollment/test_views.py::TestIndexView::test_get
+tests/pytest/enrollment/test_views.py::TestIndexView::test_get_redirect_url
+tests/pytest/enrollment/test_views.py::TestReenrollmentErrorView::test_get
+tests/pytest/enrollment/test_views.py::TestReenrollmentErrorView::test_get_context_data
+tests/pytest/enrollment/test_views.py::TestReenrollmentErrorView::test_get_flow_supports_signout
+tests/pytest/enrollment/test_views.py::TestSuccessView::test_get_context_data
+tests/pytest/enrollment/test_views.py::TestSuccessView::test_get_logged_in
+tests/pytest/enrollment/test_views.py::TestSuccessView::test_get_not_logged_in
+tests/pytest/enrollment/test_views.py::test_system_error

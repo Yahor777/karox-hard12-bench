@@ -1,0 +1,195 @@
+diff --git a/test/functional/toolchains/cmake/test_cps.py b/test/functional/toolchains/cmake/test_cps.py
+index f136ac75eba..681acaecf24 100644
+--- a/test/functional/toolchains/cmake/test_cps.py
++++ b/test/functional/toolchains/cmake/test_cps.py
+@@ -566,3 +566,129 @@ def test_pure_cmake_shared():
+     print(cps)
+     cps_release = c.load("mypkginstall/cps/mypkg@release.cps")
+     print(cps_release)
++
++
++@pytest.mark.tool("cmake", "4.2")
++def test_cps_name_mapping():
++    c = TestClient()
++    c.run("new cmake_lib")
++    conanfile = textwrap.dedent("""\
++        from conan import ConanFile
++        from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout
++        from conan.cps import CPS
++        import glob
++
++        class mypkgRecipe(ConanFile):
++            name = "mypkg"
++            version = "0.1"
++            package_type = "library"
++
++            settings = "os", "compiler", "build_type", "arch"
++            options = {"shared": [True, False], "fPIC": [True, False]}
++            default_options = {"shared": False, "fPIC": True}
++
++            exports_sources = "CMakeLists.txt", "src/*", "include/*"
++            implements = ["auto_shared_fpic"]
++            generators = "CMakeToolchain"
++
++            def layout(self):
++                cmake_layout(self)
++
++            def build(self):
++                cmake = CMake(self)
++                cmake.configure()
++                cmake.build()
++
++            def package(self):
++                cmake = CMake(self)
++                cmake.install()
++
++            def package_info(self):
++                file_loc = glob.glob("**/potato.cps", recursive=True)
++                self.cpp_info = CPS.load(file_loc[0]).to_conan()
++        """)
++
++    cmake = textwrap.dedent("""\
++        cmake_minimum_required(VERSION 4.2)
++        project(mypkg CXX)
++
++        set(CMAKE_EXPERIMENTAL_EXPORT_PACKAGE_INFO "b80be207-778e-46ba-8080-b23bba22639e")
++
++        add_library(mypkg src/mypkg.cpp)
++        target_include_directories(mypkg PUBLIC
++                    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
++                    $<INSTALL_INTERFACE:include>)
++
++        target_compile_definitions(mypkg PUBLIC FOO BAR=42)
++
++        set_target_properties(mypkg PROPERTIES PUBLIC_HEADER "include/mypkg.h")
++        install(TARGETS mypkg EXPORT mypkg)
++
++        install(PACKAGE_INFO potato EXPORT mypkg)
++        """)
++
++    # First, try with the standard mypkg-config.cmake consumption
++    test_package_cmakelists = c.load("test_package/CMakeLists.txt")
++    # The target and the file name use the CPS name, not the package name
++    test_package_cmakelists = test_package_cmakelists.replace("find_package(mypkg", "find_package(potato")
++    test_package_cmakelists = test_package_cmakelists.replace("mypkg::mypkg", "potato::mypkg")
++    test_package_cmakelists = test_package_cmakelists.replace("CMakeDeps", "CMakeConfigDeps")
++    c.save({"conanfile.py": conanfile,
++            "CMakeLists.txt": cmake,
++            "test_package/CMakeLists.txt": test_package_cmakelists})
++
++    c.run(f"create")
++    assert "mypkg/0.1: Hello World Release!" in c.out
++
++    # Lets consume directly with CPS
++    test_cmake = textwrap.dedent("""\
++        cmake_minimum_required(VERSION 4.2)
++        project(PackageTest CXX)
++
++        set(CMAKE_EXPERIMENTAL_FIND_CPS_PACKAGES e82e467b-f997-4464-8ace-b00808fff261)
++
++        find_package(potato CONFIG REQUIRED)
++
++        add_executable(example src/example.cpp)
++        target_link_libraries(example potato::mypkg)
++        """)
++    test_conanfile = textwrap.dedent("""\
++        import os
++
++        from conan import ConanFile
++        from conan.tools.cmake import CMake, cmake_layout, CMakeToolchain, CMakeConfigDeps
++        from conan.tools.build import can_run
++
++
++        class TestConan(ConanFile):
++            settings = "os", "compiler", "build_type", "arch"
++
++            def requirements(self):
++                self.requires(self.tested_reference_str)
++
++            def generate(self):
++                self.output.info(f"Dep defines: {self.dependencies[self.tested_reference_str].cpp_info.defines}")
++                deps = CMakeConfigDeps(self)
++                deps.set_property("mypkg", "cmake_find_mode", "none")
++                deps.generate()
++                tc = CMakeToolchain(self)
++                tc.generate()
++
++            def build(self):
++                cmake = CMake(self)
++                cmake.configure()
++                cmake.build()
++
++            def layout(self):
++                cmake_layout(self)
++
++            def test(self):
++                if can_run(self):
++                    cmd = os.path.join(self.cpp.build.bindir, "example")
++                    self.run(cmd, env="conanrun")
++            """)
++    shutil.rmtree(os.path.join(c.current_folder, "test_package", "build"))
++    c.save({"test_package/conanfile.py": test_conanfile,
++            "test_package/CMakeLists.txt": test_cmake})
++    c.run(f"create --build=never")
++    assert "mypkg/0.1: Hello World Release!" in c.out
+diff --git a/test/integration/cps/test_cps.py b/test/integration/cps/test_cps.py
+index 57b62c2823f..82b9b016200 100644
+--- a/test/integration/cps/test_cps.py
++++ b/test/integration/cps/test_cps.py
+@@ -2,6 +2,8 @@
+ import os
+ import textwrap
+ 
++import pytest
++
+ from conan.cps import CPS
+ from conan.test.assets.genconanfile import GenConanfile
+ from conan.test.utils.test_files import temp_folder
+@@ -254,3 +256,47 @@ def package_info(self):
+     assert pkg_comp["location"] == "my_custom_location"
+     assert pkg_comp["link_languages"] == ["cpp"]
+     assert pkg_comp["definitions"] == {'cpp': {'MY_DEFINE': None, 'MY_OTHER_DEFINE': '1'}}
++
++
++@pytest.mark.parametrize("as_comp", [True, False])
++def test_cps_component_single(as_comp):
++    c = TestClient()
++    cpp_info_comp = '.components["core"]' if as_comp else ""
++    conanfile = textwrap.dedent(f"""\
++        from conan import ConanFile
++        from conan.tools.files import save
++        import os
++
++        class mypkgRecipe(ConanFile):
++            name = "mypkg"
++            version = "0.1"
++
++            requires = "dep/0.1"
++
++            def package(self):
++                save(self, os.path.join(self.package_folder, "lib", "libcore.a"), "")
++
++            def package_info(self):
++                self.cpp_info{cpp_info_comp}.libs = ["core"]
++                self.cpp_info{cpp_info_comp}.requires = ["dep::comp1"]
++                from conan.cps import CPS
++                cps = CPS.from_conan(self)
++                self.cpp_info = cps.to_conan()
++        """)
++    c.save({"conanfile.py": conanfile,
++            "dep/conanfile.py": GenConanfile("dep", "0.1")
++            .with_package_file("lib/comp1.a", "-")
++            .with_package_file("lib/comp2.a", "-")
++            .with_package_info(cpp_info={"components": {"comp1": {"libs": ["comp1"]},
++                                                        "comp2": {"libs": ["comp2"]}}})})
++    c.run("create dep")
++    c.run("create")
++    c.run(f"install --requires=mypkg/0.1 -g CMakeConfigDeps")
++    mypkg_targets = c.load("mypkg-Targets-release.cmake")
++    if as_comp:
++        assert "add_library(mypkg::core" in mypkg_targets
++        assert "# Requirement mypkg::core -> dep::comp1" in mypkg_targets
++    else:
++        assert "add_library(mypkg::core" not in mypkg_targets
++        assert "add_library(mypkg::mypkg" in mypkg_targets
++        assert "# Requirement mypkg::mypkg -> dep::comp1" in mypkg_targets

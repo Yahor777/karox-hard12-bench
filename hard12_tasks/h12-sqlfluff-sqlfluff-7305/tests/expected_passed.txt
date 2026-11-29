@@ -1,0 +1,7 @@
+test/dialects/bigquery_test.py::test_cast_as_float_fails
+test/dialects/bigquery_test.py::test_bigquery_relational_operator_parsing
+test/dialects/bigquery_test.py::test_bigquery_table_reference_segment_iter_raw_references[`bigquery-public-data.pypi.file_downloads`-reference_parts1]
+test/dialects/bigquery_test.py::test_bigquery_table_reference_segment_iter_raw_references[`foo.far.bar`-reference_parts3]
+test/dialects/bigquery_test.py::test_bigquery_table_reference_segment_iter_raw_references[a-b.c-d.e-f-reference_parts4]
+test/dialects/bigquery_test.py::test_bigquery_table_reference_segment_iter_raw_references[bigquery-public-data.pypi.file_downloads-reference_parts0]
+test/dialects/bigquery_test.py::test_bigquery_table_reference_segment_iter_raw_references[foo.far.bar-reference_parts2]

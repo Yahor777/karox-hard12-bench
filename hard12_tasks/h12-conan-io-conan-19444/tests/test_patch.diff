@@ -1,0 +1,160 @@
+diff --git a/test/functional/toolchains/cmake/cmakedeps2/test_cmakeconfigdeps_new.py b/test/functional/toolchains/cmake/cmakedeps2/test_cmakeconfigdeps_new.py
+index 36750cbb704..f4e8a6ba85d 100644
+--- a/test/functional/toolchains/cmake/cmakedeps2/test_cmakeconfigdeps_new.py
++++ b/test/functional/toolchains/cmake/cmakedeps2/test_cmakeconfigdeps_new.py
+@@ -402,6 +402,28 @@ def test_transitive_headers(self, shared):
+         c.run(f"build . -o *:shared={shared} -c tools.cmake.cmakedeps:new={new_value}")
+         # it works
+ 
++    @pytest.mark.tool("cmake", "3.27")
++    def test_link_features(self):
++        tc = TestClient()
++        tc.run("new cmake_lib -d name=matrix -d version=0.1")
++        conanfile = tc.load("conanfile.py")
++        # So that the custom link feature works
++        conanfile += ("        self.cpp_info.set_property('cmake_extra_variables', "
++                      "{'CMAKE_LINK_LIBRARY_USING_MYFET_SUPPORTED': True,"
++                      "'CMAKE_LINK_LIBRARY_USING_MYFET': '<LIBRARY>'})\n")
++        # And set this library to use the custom link feature
++        conanfile += "        self.cpp_info.set_property('cmake_link_feature', 'MYFET')"
++        tc.save({"conanfile.py": conanfile})
++        tc.run(f"create -c tools.cmake.cmakedeps:new={new_value}")
++
++        tc.save({}, clean_first=True)
++        tc.run("new cmake_lib -d name=lib -d version=0.1 -d requires=matrix/0.1")
++        tc.run(f"create -c tools.cmake.cmakedeps:new={new_value}")
++        test_build_folder = tc.created_test_build_folder("lib/0.1")
++        test_generators_folder = os.path.join("test_package", test_build_folder, "generators")
++        libs_targets = tc.load(os.path.join(test_generators_folder, "lib-Targets-release.cmake"))
++        assert '"$<LINK_LIBRARY:MYFET,$<$<CONFIG:RELEASE>:matrix::matrix>>"' in libs_targets
++
+ 
+ @pytest.mark.tool("cmake")
+ class TestLibsComponents:
+diff --git a/test/integration/toolchains/cmake/cmakedeps2/test_cmakedeps.py b/test/integration/toolchains/cmake/cmakedeps2/test_cmakedeps.py
+index f3d9828888b..b2746628383 100644
+--- a/test/integration/toolchains/cmake/cmakedeps2/test_cmakedeps.py
++++ b/test/integration/toolchains/cmake/cmakedeps2/test_cmakedeps.py
+@@ -495,7 +495,7 @@ def package_info(self):
+         targets = c.load("libtool-Targets-release.cmake")
+         # The libtool shouldn't depend on the automake::automake target
+         assert "automake::automake" not in targets
+-        assert "# Requirement automake::mylibapp => Full link: True" in targets
++        assert "# Requirement libtool::libtool -> automake::mylibapp (Full link: True)" in targets
+         assert "$<$<CONFIG:RELEASE>:automake::mylibapp>" in targets
+ 
+     def test_requires_from_library_component(self):
+@@ -656,4 +656,112 @@ def package_info(self):
+     client.run(f"install --requires=pkg/0.1 -g CMakeDeps -c tools.cmake.cmakedeps:new={new_value}")
+     target = client.load("pkg-Targets-release.cmake")
+     assert 'add_library(pkg::base INTERFACE IMPORTED)' in target
+-    assert "# Requirement pkg::base => Full link: True" in target
++    assert "# Requirement pkg::comp -> pkg::base (Full link: True)" in target
++
++
++class TestLinkFeatures:
++    def test_link_info_global_cpp_info(self):
++        tc = TestClient()
++        conanfile = textwrap.dedent("""
++        from conan import ConanFile
++
++        class Pkg(ConanFile):
++            name = "pkg"
++            version = "1.0"
++            settings = "os", "compiler", "build_type", "arch"
++
++            def package_info(self):
++                self.cpp_info.set_property("cmake_link_feature", "MYFET")
++        """)
++        tc.save({"conanfile.py": conanfile})
++        tc.run("create")
++
++        dep = textwrap.dedent("""
++        from conan import ConanFile
++        class Dep(ConanFile):
++            name = "dep"
++            version = "1.0"
++            settings = "os", "compiler", "build_type", "arch"
++            requires = "pkg/1.0"
++        """)
++        tc.save({"conanfile.py": dep})
++        tc.run("create")
++        tc.run("install --requires=dep/1.0 -g CMakeConfigDeps")
++        # The requirement should propagate the link feature info
++        target = tc.load("dep-Targets-release.cmake")
++        assert "# Requirement dep::dep -> pkg::pkg (Full link: True)\n# Link feature: MYFET" in target
++
++    def test_link_info_local_component_from_interface(self):
++        tc = TestClient()
++        conanfile = textwrap.dedent("""
++        from conan import ConanFile
++
++        class Pkg(ConanFile):
++            name = "pkg"
++            version = "1.0"
++            settings = "os", "compiler", "build_type", "arch"
++
++            def package_info(self):
++                self.cpp_info.components["compA"].set_property("cmake_link_feature", "MYFET")
++        """)
++        tc.save({"conanfile.py": conanfile})
++        tc.run("create")
++        tc.run("install --requires=pkg/1.0 -g CMakeConfigDeps")
++        targets = tc.load("pkg-Targets-release.cmake")
++        # The interface library created as a global target should have the requirement
++        assert "# Requirement pkg::pkg -> pkg::compA (Full link: True)\n# Link feature: MYFET" in targets
++
++    def test_link_info_local_component_to_component_require(self):
++        tc = TestClient()
++        conanfile = textwrap.dedent("""
++        from conan import ConanFile
++
++        class Pkg(ConanFile):
++            name = "pkg"
++            version = "1.0"
++            settings = "os", "compiler", "build_type", "arch"
++
++            def package_info(self):
++                self.cpp_info.components["compA"].set_property("cmake_link_feature", "MYFET")
++                self.cpp_info.components["compB"].requires = ["compA"]
++        """)
++        tc.save({"conanfile.py": conanfile})
++        tc.run("create")
++        tc.run("install --requires=pkg/1.0 -g CMakeConfigDeps")
++        targets = tc.load("pkg-Targets-release.cmake")
++        # The component requirement should have the link feature info
++        assert "# Requirement pkg::compB -> pkg::compA (Full link: True)\n# Link feature: MYFET" in targets
++
++    def test_link_info_lib_to_component_require(self):
++        tc = TestClient()
++        conanfile = textwrap.dedent("""
++        from conan import ConanFile
++
++        class Pkg(ConanFile):
++            name = "pkg"
++            version = "1.0"
++            settings = "os", "compiler", "build_type", "arch"
++
++            def package_info(self):
++                self.cpp_info.components["compA"].set_property("cmake_link_feature", "MYFET")
++        """)
++        tc.save({"conanfile.py": conanfile})
++        tc.run("create")
++
++        dep = textwrap.dedent("""
++        from conan import ConanFile
++        class Dep(ConanFile):
++            name = "dep"
++            version = "1.0"
++            settings = "os", "compiler", "build_type", "arch"
++            requires = "pkg/1.0"
++
++            def package_info(self):
++                self.cpp_info.requires = ["pkg::compA"]
++        """)
++        tc.save({"conanfile.py": dep})
++        tc.run("create")
++        tc.run("install --requires=dep/1.0 -g CMakeConfigDeps")
++        targets = tc.load("dep-Targets-release.cmake")
++        # The requirement should have the link feature info
++        assert "# Requirement dep::dep -> pkg::compA (Full link: True)\n# Link feature: MYFET" in targets

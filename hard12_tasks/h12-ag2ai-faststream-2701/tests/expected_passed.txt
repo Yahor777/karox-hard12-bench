@@ -1,0 +1,4 @@
+tests/application/test_delayed_broker.py::test_di_reconfigured
+tests/application/test_delayed_broker.py::test_set_broker
+tests/application/test_delayed_broker.py::test_set_more_than_once_broker
+tests/application/test_delayed_broker.py::test_start_not_setup_broker

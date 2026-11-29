@@ -1,0 +1,94 @@
+diff --git a/tests/test_importance.py b/tests/test_importance.py
+index 57ae99d1a..6210691e0 100644
+--- a/tests/test_importance.py
++++ b/tests/test_importance.py
+@@ -28,7 +28,7 @@ def create_cell_from_input(self, in_str, block=block_type.BlockType.CELL):
+                     "neutron": 1.0,
+                     "photon": 1.0,
+                     "all": None,
+-                    "alpha_particle": 0.0,
++                    "alpha_particle": 1.0,
+                     "in_cell_block": True,
+                 },
+                 None,
+@@ -40,7 +40,7 @@ def create_cell_from_input(self, in_str, block=block_type.BlockType.CELL):
+             ),
+             (
+                 "1 0 -1",
+-                {"neutron": 0.0},
++                {"neutron": 1.0},
+                 None,
+             ),  # default neutron importance when nothing is set
+             # Error cases
+@@ -267,9 +267,9 @@ def test_importance_deleter(self, cell_with_importance):
+         """
+         cell = cell_with_importance
+         del cell.importance.neutron
+-        assert cell.importance.neutron == pytest.approx(0.0)
++        assert cell.importance.neutron == pytest.approx(1.0)
+         del cell.importance[Particle.PHOTON]
+-        assert cell.importance.photon == pytest.approx(0.0)
++        assert cell.importance.photon == pytest.approx(1.0)
+         with pytest.raises(TypeError):
+             del cell.importance[""]
+ 
+@@ -312,3 +312,8 @@ def test_default_importance_not_implemented(self):
+         prob.print_in_data_block["imp"] = True
+         with pytest.raises(NotImplementedError):
+             prob.write_problem(io.StringIO())
++
++    def test_default_cell_importance(self):
++        """Test that new cells have default importance of 1.0 (Issue #735)"""
++        cell = montepy.Cell()
++        assert cell.importance.neutron == 1.0
+diff --git a/tests/test_integration.py b/tests/test_integration.py
+index b90c9e931..69f67d8b5 100644
+--- a/tests/test_integration.py
++++ b/tests/test_integration.py
+@@ -1120,9 +1120,15 @@ def test_alternate_encoding():
+     )
+ 
+ 
++"""
++file_path: {line_number (0-indexed): flag}
++
++Flags: 
++    0: skip line in both files
++    1: skip line in output file
++    2+: skip line in gold file
++"""
+ _SKIP_LINES = {
+-    # skip lines of added implied importances
+-    "tests/inputs/test_universe_data.imcnp": {5: 1, 14: 1, 15: 1},
+     # I don't care about the edge case of shortcuts in a material def.
+     "tests/inputs/test_complement_edge.imcnp": {37: 0, 38: 0, 39: 0},
+ }
+@@ -1141,6 +1147,11 @@ def test_alternate_encoding():
+     },
+ )
+ def test_read_write_cycle(file):
++    """
++    Warning: this test is a Rube Goldberg machine of edge cases.
++
++    Please ask @micahgale before modifying it.
++    """
+     print(f"Testing against {file} *********************")
+     if ".swp" in file.suffixes:
+         return
+diff --git a/tests/test_universe_integration.py b/tests/test_universe_integration.py
+index a2683ca20..8d0e0670b 100644
+--- a/tests/test_universe_integration.py
++++ b/tests/test_universe_integration.py
+@@ -119,7 +119,11 @@ def test_fill_multi_universe_order(cells):
+         cell.fill.universes = unis
+         output = cell.format_for_mcnp_input((6, 2, 0))
+         words = " ".join(output).split()
+-        new_universes = list(map(int, words[7:]))
++        start_idx = 6
++        if "imp:n=1" in words:
++            start_idx += 1
++        print(output)
++        new_universes = list(map(int, words[start_idx:]))
+         assert (numbers.flatten("f") == new_universes).all()
+ 
+ 

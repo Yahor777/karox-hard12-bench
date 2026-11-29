@@ -1,0 +1,1 @@
+tests/test_core/test_auth_context_manager.py::test_enable_iam_authentication__context_manager

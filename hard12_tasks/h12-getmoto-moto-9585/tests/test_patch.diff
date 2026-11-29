@@ -1,0 +1,97 @@
+diff --git a/tests/test_dynamodb/exceptions/test_dynamodb_exceptions.py b/tests/test_dynamodb/exceptions/test_dynamodb_exceptions.py
+index c08c6a476add..a28aa2e3165d 100644
+--- a/tests/test_dynamodb/exceptions/test_dynamodb_exceptions.py
++++ b/tests/test_dynamodb/exceptions/test_dynamodb_exceptions.py
+@@ -1333,6 +1333,34 @@ def test_put_item_invalid_number_types(value, expected_error_template):
+     assert err["Message"] == expected_error_template.format(value=value)
+ 
+ 
++@mock_aws
++def test_put_item_invalid_null():
++    """
++    Test that passing a "False" value for a NULL attribute raises an exception.
++    """
++    client = boto3.client("dynamodb", region_name="us-east-1")
++    table_name = f"T{uuid4()}"
++    client.create_table(
++        TableName=table_name,
++        KeySchema=[
++            {"AttributeName": "pk", "KeyType": "HASH"},
++        ],
++        AttributeDefinitions=[
++            {"AttributeName": "pk", "AttributeType": "S"},
++        ],
++        ProvisionedThroughput={"ReadCapacityUnits": 10, "WriteCapacityUnits": 10},
++    )
++
++    with pytest.raises(ClientError) as exc:
++        client.put_item(
++            TableName=table_name,
++            Item={"pk": {"S": str(uuid4())}, "value": {"NULL": False}},
++        )
++    err = exc.value.response["Error"]
++    assert err["Code"] == "ValidationException"
++    assert err["Message"] == "Null attribute value types must have the value of true"
++
++
+ @dynamodb_aws_verified()
+ @pytest.mark.aws_verified
+ def test_put_item_empty_set(table_name=None):
+diff --git a/tests/test_dynamodb/test_dynamodb.py b/tests/test_dynamodb/test_dynamodb.py
+index 7c29d9dea68a..3ebbf46aa1fb 100644
+--- a/tests/test_dynamodb/test_dynamodb.py
++++ b/tests/test_dynamodb/test_dynamodb.py
+@@ -1333,6 +1333,53 @@ def test_filter_expression():
+     assert filter_expr.expr(row2) is False
+ 
+ 
++@mock_aws
++def test_filter_expression_sparse_booleans():
++    # Test filtering between boolean and null values.
++    row_no_boolean = moto.dynamodb.models.Item(
++        hash_key=None,
++        range_key=None,
++        attrs={},
++    )
++    row_null_boolean = moto.dynamodb.models.Item(
++        hash_key=None,
++        range_key=None,
++        attrs={"is_visible": {"NULL": True}},
++    )
++    row_boolean_true = moto.dynamodb.models.Item(
++        hash_key=None,
++        range_key=None,
++        attrs={"is_visible": {"BOOL": True}},
++    )
++    row_boolean_false = moto.dynamodb.models.Item(
++        hash_key=None,
++        range_key=None,
++        attrs={"is_visible": {"BOOL": False}},
++    )
++
++    # equivalent to (is_visible.exists()) & (is_visible != None)
++    filter_expr = moto.dynamodb.comparisons.get_filter_expression(
++        "(attribute_exists (is_visible) AND is_visible <> :0)",
++        names=None,
++        values={":0": {"NULL": True}},
++    )
++    assert filter_expr.expr(row_no_boolean) is False
++    assert filter_expr.expr(row_null_boolean) is False
++    assert filter_expr.expr(row_boolean_false) is True
++    assert filter_expr.expr(row_boolean_true) is True
++
++    # Equivalent to (is_visible.exists()) & (is_visible == True)
++    filter_expr = moto.dynamodb.comparisons.get_filter_expression(
++        "(attribute_exists (is_visible) AND is_visible = :0)",
++        names=None,
++        values={":0": {"BOOL": True}},
++    )
++    assert filter_expr.expr(row_no_boolean) is False
++    assert filter_expr.expr(row_null_boolean) is False
++    assert filter_expr.expr(row_boolean_false) is False
++    assert filter_expr.expr(row_boolean_true) is True
++
++
+ @mock_aws
+ def test_duplicate_create():
+     client = boto3.client("dynamodb", region_name="us-east-1")

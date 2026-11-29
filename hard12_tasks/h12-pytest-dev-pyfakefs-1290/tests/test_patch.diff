@@ -1,0 +1,90 @@
+diff --git a/pyfakefs/tests/fake_filesystem_test.py b/pyfakefs/tests/fake_filesystem_test.py
+index 8772c809..0c2d9a89 100644
+--- a/pyfakefs/tests/fake_filesystem_test.py
++++ b/pyfakefs/tests/fake_filesystem_test.py
+@@ -1119,11 +1119,23 @@ def test_join_bytes(self):
+     def test_expand_user_windows(self):
+         self.assertEqual(self.path.expanduser("~"), "C:!Users!John")
+ 
++    @unittest.skipIf(sys.platform != "win32", "Windows specific test")
++    @patch.dict(os.environ, {"USERPROFILE": r"C:\Users\John"})
++    def test_expand_user_windows_posixfs(self):
++        self.filesystem.is_windows_fs = False
++        self.assertEqual(self.path.expanduser("~"), "!home!John")
++
+     @unittest.skipIf(sys.platform == "win32", "Posix specific test")
+     @patch.dict(os.environ, {"HOME": "/home/john"})
+     def test_expand_user(self):
+         self.assertEqual(self.path.expanduser("~"), "!home!john")
+ 
++    @unittest.skipIf(sys.platform == "win32", "Posix specific test")
++    @patch.dict(os.environ, {"HOME": "/home/john"})
++    def test_expand_user_posix_windowsfs(self):
++        self.filesystem.is_windows_fs = True
++        self.assertEqual(self.path.expanduser("~"), "C:!Users!john")
++
+     @patch.dict(os.environ, {}, clear=True)
+     def test_expand_user_no_home_environment(self):
+         """Make sure this also works without HOME / USERPROFILE set"""
+diff --git a/pyfakefs/tests/fake_pathlib_test.py b/pyfakefs/tests/fake_pathlib_test.py
+index ba2bf2a9..6efac5f7 100644
+--- a/pyfakefs/tests/fake_pathlib_test.py
++++ b/pyfakefs/tests/fake_pathlib_test.py
+@@ -706,11 +706,28 @@ def test_expanduser_windows(self):
+             self.path("C:/Users/John"),
+         )
+ 
++    @unittest.skipIf(sys.platform != "win32", "Windows specific test")
++    @patch.dict(os.environ, {"USERPROFILE": r"C:\Users\John"})
++    def test_expanduser_windows_posixfs(self):
++        self.skip_real_fs()
++        self.set_windows_fs(False)
++        self.assertEqual(
++            self.path("~").expanduser(),
++            self.path("\\home\\John"),
++        )
++
+     @unittest.skipIf(sys.platform == "win32", "Posix specific test")
+     @patch.dict(os.environ, {"HOME": "/home/john"})
+     def test_expanduser_posix(self):
+         self.assertEqual(self.path("~").expanduser(), self.path("/home/john"))
+ 
++    @unittest.skipIf(sys.platform == "win32", "Posix specific test")
++    @patch.dict(os.environ, {"HOME": "/home/john"})
++    def test_expanduser_posix_windowsfs(self):
++        self.skip_real_fs()
++        self.set_windows_fs(True)
++        self.assertEqual(self.path("~").expanduser(), self.path("C:/Users/john"))
++
+     @unittest.skipIf(sys.platform != "win32", "Windows specific test")
+     @patch.dict(os.environ, {"USERPROFILE": r"C:\Users\John"})
+     def test_home_windows(self):
+@@ -719,11 +736,28 @@ def test_home_windows(self):
+             self.path.home(),
+         )
+ 
++    @unittest.skipIf(sys.platform != "win32", "Windows specific test")
++    @patch.dict(os.environ, {"USERPROFILE": r"C:\Users\John"})
++    def test_home_windows_posixfs(self):
++        self.skip_real_fs()
++        self.set_windows_fs(False)
++        self.assertEqual(
++            self.path(self.path("\\home\\John")),
++            self.path.home(),
++        )
++
+     @unittest.skipIf(sys.platform == "win32", "Posix specific test")
+     @patch.dict(os.environ, {"HOME": "/home/john"})
+     def test_home_posix(self):
+         self.assertEqual(self.path("/home/john"), self.path.home())
+ 
++    @unittest.skipIf(sys.platform == "win32", "Posix specific test")
++    @patch.dict(os.environ, {"HOME": "/home/john"})
++    def test_home_posix_windowsfs(self):
++        self.skip_real_fs()
++        self.set_windows_fs(True)
++        self.assertEqual(self.path("C:/Users//john"), self.path.home())
++
+ 
+ class RealPathlibFileObjectPropertyTest(FakePathlibFileObjectPropertyTest):
+     def use_real_fs(self):

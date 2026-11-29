@@ -1,0 +1,2 @@
+tests/test_socketio_too_long.py::test_socketio_too_long[polling]
+tests/test_socketio_too_long.py::test_socketio_too_long[websocket]

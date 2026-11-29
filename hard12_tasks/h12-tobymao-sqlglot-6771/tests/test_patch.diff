@@ -1,0 +1,32 @@
+diff --git a/tests/dialects/test_snowflake.py b/tests/dialects/test_snowflake.py
+index 0ca3407106..dde97da3ae 100644
+--- a/tests/dialects/test_snowflake.py
++++ b/tests/dialects/test_snowflake.py
+@@ -2798,6 +2798,13 @@ def test_timestamps(self):
+                 "duckdb": "CAST(DATE_TRUNC('MONTH', CAST('2024-06-15 14:23:45' AS TIMESTAMPTZ)) AS TIMESTAMPTZ)",
+             },
+         )
++        self.validate_all(
++            "DATE_TRUNC('WEEK', CURRENT_DATE)",
++            write={
++                "snowflake": "DATE_TRUNC('WEEK', CURRENT_DATE)",
++                "duckdb": "DATE_TRUNC('WEEK', CURRENT_DATE)",
++            },
++        )
+ 
+         # In Snowflake --> DuckDB, DATE_TRUNC(time_part, date) should be cast to date to preserve Snowflake behavior.
+         self.validate_all(
+diff --git a/tests/test_expressions.py b/tests/test_expressions.py
+index 6c6c5c5b45..0821e22cf9 100644
+--- a/tests/test_expressions.py
++++ b/tests/test_expressions.py
+@@ -477,6 +477,9 @@ def test_alias_column_names(self):
+         self.assertEqual(table.alias_column_names, ["a", "b"])
+ 
+     def test_cast(self):
++        expression = parse_one("CAST(x AS DATE)")
++        self.assertIs(expression.type, expression.to)
++
+         expression = parse_one("select cast(x as DATE)")
+         casts = list(expression.find_all(exp.Cast))
+         self.assertEqual(len(casts), 1)

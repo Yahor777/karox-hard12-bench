@@ -1,0 +1,149 @@
+diff --git a/nilearn/datasets/tests/test_struct.py b/nilearn/datasets/tests/test_struct.py
+index 226274fae36..0a3e2c1402e 100644
+--- a/nilearn/datasets/tests/test_struct.py
++++ b/nilearn/datasets/tests/test_struct.py
+@@ -88,6 +88,7 @@ def test_fetch_oasis_vbm(tmp_path, request_mocker, capsys):
+     check_fetcher_verbosity(fetch_oasis_vbm, capsys, data_dir=tmp_path)
+ 
+ 
++@pytest.mark.single_process
+ def test_fetch_oasis_vbm_dartel_false(tmp_path, request_mocker, capsys):
+     """Test fetching OASIS VBM dataset without dartel version."""
+     request_mocker.url_mapping["*archive.tgz*"] = _make_oasis_data(False)
+diff --git a/nilearn/glm/tests/test_first_level.py b/nilearn/glm/tests/test_first_level.py
+index 0a9a0e55927..d9c7f8256a1 100644
+--- a/nilearn/glm/tests/test_first_level.py
++++ b/nilearn/glm/tests/test_first_level.py
+@@ -1546,6 +1546,7 @@ def test_get_element_wise_attributes_should_return_as_many_as_design_matrices(
+     ) == len(shapes)
+ 
+ 
++@pytest.mark.slow
+ def test_first_level_predictions_r_square(shape_4d_default):
+     """Check r_square gives sensible values."""
+     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
+diff --git a/nilearn/glm/tests/test_glm_reporter.py b/nilearn/glm/tests/test_glm_reporter.py
+index bbc929fa134..6bbe7898541 100644
+--- a/nilearn/glm/tests/test_glm_reporter.py
++++ b/nilearn/glm/tests/test_glm_reporter.py
+@@ -217,6 +217,7 @@ def test_flm_reporting_no_contrasts(flm, tmp_path):
+     )
+ 
+ 
++@pytest.mark.slow
+ def test_flm_reporting_several_contrasts(flm, tmp_path, rk):
+     """Test for model report can be generated with no contrasts."""
+     c0 = np.zeros((1, rk))
+@@ -522,6 +523,7 @@ def test_carousel_several_runs(
+     assert str(report).count('id="carousel-obj-') == len(shapes)
+ 
+ 
++@pytest.mark.slow
+ def test_report_make_glm_deprecation_warning(flm, contrasts):
+     """Test deprecation warning for nilearn.reporting.make_glm_report.
+ 
+diff --git a/nilearn/maskers/tests/test_nifti_labels_masker.py b/nilearn/maskers/tests/test_nifti_labels_masker.py
+index 5defa5b5808..de1f6a96a8e 100644
+--- a/nilearn/maskers/tests/test_nifti_labels_masker.py
++++ b/nilearn/maskers/tests/test_nifti_labels_masker.py
+@@ -413,6 +413,7 @@ def test_nifti_labels_masker_resampling_to_labels(
+     assert fmri11_img_r.shape == (masker.labels_img_.shape[:3] + (length,))
+ 
+ 
++@pytest.mark.slow
+ def test_nifti_labels_masker_resampling_to_clipped_labels(
+     affine_eye, shape_3d_default, n_regions, length
+ ):
+diff --git a/nilearn/plotting/image/tests/test_img_plotting.py b/nilearn/plotting/image/tests/test_img_plotting.py
+index 883967b0794..fdf4d8f92bf 100644
+--- a/nilearn/plotting/image/tests/test_img_plotting.py
++++ b/nilearn/plotting/image/tests/test_img_plotting.py
+@@ -95,6 +95,7 @@ def test_plot_functions_mosaic_mode(plot_func, cut_coords, img_3d_rand_eye):
+     plt.close()
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize("plot_func", [plot_stat_map, plot_glass_brain])
+ def test_plot_threshold_for_uint8(affine_eye, plot_func):
+     """Mask was applied in [-threshold, threshold] which is problematic \
+@@ -261,6 +262,7 @@ def test_plot_asymmetric_colorbar_threshold(
+     plt.close()
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize("plot_func", [plot_stat_map, plot_img])
+ @pytest.mark.parametrize("vmax", [None, 0])
+ def test_img_plotting_vmax_equal_to_zero(plot_func, vmax):
+diff --git a/nilearn/plotting/matrix/tests/test_matrix_plotting.py b/nilearn/plotting/matrix/tests/test_matrix_plotting.py
+index c05a76b8f17..391605867f5 100644
+--- a/nilearn/plotting/matrix/tests/test_matrix_plotting.py
++++ b/nilearn/plotting/matrix/tests/test_matrix_plotting.py
+@@ -347,3 +347,15 @@ def test_plot_design_matrix_correlation_errors(mat):
+     dmtx = pd.DataFrame({"constant": [1, 1], "drift_1": [0, 1]})
+     with pytest.raises(ValueError, match="Nothing left to plot after "):
+         plot_design_matrix_correlation(dmtx)
++
++
++def test_override_kwargs(mat):
++    """Ensure kwargs can contain value that won't raise duplicate error.
++
++    In this case the value passed in kwargs
++    override the defaults used by Nilearn internally.
++
++    Regression test for https://github.com/nilearn/nilearn/issues/5904
++    """
++    kwargs = {"interpolation": "none", "aspect": "equal"}
++    plot_matrix(mat, **kwargs)
+diff --git a/nilearn/plotting/tests/test_displays.py b/nilearn/plotting/tests/test_displays.py
+index d8f9613df0b..0341fa15606 100644
+--- a/nilearn/plotting/tests/test_displays.py
++++ b/nilearn/plotting/tests/test_displays.py
+@@ -389,6 +389,28 @@ def test_position_annotation_with_decimals():
+     orthoslicer.close()
+ 
+ 
++@pytest.mark.parametrize(
++    "kwargs",
++    [
++        {},
++        {"horizontalalignment": "left"},
++        {"verticalalignment": "top"},
++        {"zorder": 1000},
++    ],
++)
++def test_title_kwargs(kwargs):
++    """Ensure kwargs can contain value that won't raise duplicate error.
++
++    In this case the value passed in kwargs
++    override the defaults used by Nilearn internally.
++
++    Regression test for https://github.com/nilearn/nilearn/issues/5904
++    """
++    orthoslicer = OrthoSlicer(cut_coords=(0, 0, 0))
++    orthoslicer.title("foo", **kwargs)
++    orthoslicer.close()
++
++
+ @pytest.mark.parametrize("node_color", ["red", ["red", "blue"]])
+ def test_add_graph_with_node_color_as_string(node_color):
+     """Tests for ``display.add_graph()``."""
+diff --git a/nilearn/regions/tests/test_region_extractor.py b/nilearn/regions/tests/test_region_extractor.py
+index 2342337513a..52890be6b16 100644
+--- a/nilearn/regions/tests/test_region_extractor.py
++++ b/nilearn/regions/tests/test_region_extractor.py
+@@ -95,6 +95,7 @@ def test_check_estimator_sklearn_invalid(estimator, check, name):  # noqa: ARG00
+         return_expected_failed_checks,
+     )
+ 
++    @pytest.mark.slow
+     @parametrize_with_checks(
+         estimators=ESTIMATORS_TO_CHECK,
+         expected_failed_checks=return_expected_failed_checks,
+@@ -324,6 +325,7 @@ def test_region_extractor_two_sided(maps):
+     )
+ 
+ 
++@pytest.mark.slow
+ def test_region_extractor_strategy_percentile(maps_and_mask):
+     maps, mask_img = maps_and_mask
+ 

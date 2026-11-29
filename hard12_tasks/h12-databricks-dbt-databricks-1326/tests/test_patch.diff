@@ -1,0 +1,25 @@
+diff --git a/tests/unit/test_adapter_capabilities.py b/tests/unit/test_adapter_capabilities.py
+index 4c2012dbd..5fbffa5ec 100644
+--- a/tests/unit/test_adapter_capabilities.py
++++ b/tests/unit/test_adapter_capabilities.py
+@@ -6,6 +6,7 @@
+ from unittest.mock import Mock, patch
+ 
+ import pytest
++from dbt.adapters.capability import Capability
+ from dbt_common.exceptions import DbtConfigError
+ 
+ from dbt.adapters.databricks.dbr_capabilities import DBRCapabilities, DBRCapability
+@@ -169,3 +170,12 @@ def test_insert_by_name_required_version_string(self):
+         """Test that the required version string is correct for INSERT_BY_NAME"""
+         version_string = DBRCapabilities.get_required_version(DBRCapability.INSERT_BY_NAME)
+         assert version_string == "DBR 12.2+"
++
++    def test_microbatch_concurrency_disabled_by_default(self, adapter):
++        """Test that MicrobatchConcurrency is disabled by default (behavior flag off)."""
++        assert not adapter.supports(Capability.MicrobatchConcurrency)
++
++    def test_microbatch_concurrency_enabled_with_flag(self, adapter):
++        """Test that MicrobatchConcurrency is enabled when behavior flag is on."""
++        adapter.behavior.use_concurrent_microbatch = True
++        assert adapter.supports(Capability.MicrobatchConcurrency)

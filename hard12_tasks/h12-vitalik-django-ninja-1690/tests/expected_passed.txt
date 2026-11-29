@@ -1,0 +1,6 @@
+tests/test_query_schema.py::test_optional_query_schema
+tests/test_query_schema.py::test_request
+tests/test_query_schema.py::test_request_mixed
+tests/test_query_schema.py::test_request_query_params_using_basemodel
+tests/test_query_schema.py::test_schema
+tests/test_query_schema.py::test_schema_all_of_no_ref

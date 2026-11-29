@@ -1,0 +1,7 @@
+test/integration/cps/test_cps.py::test_extended_cpp_info
+test/integration/cps/test_cps.py::test_cps
+test/integration/cps/test_cps.py::test_cps_header
+test/integration/cps/test_cps.py::test_cps_in_pkg
+test/integration/cps/test_cps.py::test_cps_merge
+test/integration/cps/test_cps.py::test_cps_shared_in_pkg
+test/integration/cps/test_cps.py::test_cps_static_lib

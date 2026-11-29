@@ -1,0 +1,3 @@
+tests/unit/test_expression_tree/test_operations/test_latexify.py::TestLatexify::test_latexify_with_lithium_plating
+tests/unit/test_expression_tree/test_operations/test_latexify.py::TestLatexify::test_latexify
+tests/unit/test_expression_tree/test_operations/test_latexify.py::TestLatexify::test_latexify_other_variables

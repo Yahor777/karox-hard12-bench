@@ -1,0 +1,196 @@
+diff --git a/src/psyclone/tests/psyir/transformations/inline_trans_test.py b/src/psyclone/tests/psyir/transformations/inline_trans_test.py
+index 5fcb7d506a1..1241c448fea 100644
+--- a/src/psyclone/tests/psyir/transformations/inline_trans_test.py
++++ b/src/psyclone/tests/psyir/transformations/inline_trans_test.py
+@@ -40,18 +40,19 @@
+ import os
+ import pytest
+ 
+-from psyclone.psyir.nodes.node import Node
+ from psyclone.configuration import Config
+ from psyclone.domain.common.transformations import KernelModuleInlineTrans
+ from psyclone.errors import InternalError
++from psyclone.psyGen import Kern
++from psyclone.psyir.backend.fortran import FortranWriter
+ from psyclone.psyir.nodes import (
+-    Assignment, Call, CodeBlock, IntrinsicCall, Loop, Reference, Routine,
+-    Statement)
++    Assignment, Call, CodeBlock, IntrinsicCall, Loop, Node, Reference,
++    Routine, Statement)
+ from psyclone.psyir.symbols import (
+     AutomaticInterface, DataSymbol, ImportInterface, UnresolvedType)
+ from psyclone.psyir.transformations import (
+     InlineTrans, TransformationError)
+-from psyclone.tests.utilities import Compile
++from psyclone.tests.utilities import Compile, get_invoke
+ 
+ MY_TYPE = ("  integer, parameter :: ngrids = 10\n"
+            "  type other_type\n"
+@@ -201,65 +202,33 @@ def test_apply_array_access(fortran_reader, fortran_writer, tmpdir):
+     assert Compile(tmpdir).string_compiles(output)
+ 
+ 
+-def test_apply_gocean_kern(fortran_reader, fortran_writer, monkeypatch):
++def test_apply_gocean_kern(fortran_writer: FortranWriter) -> None:
+     '''
+     Test the apply method with a typical GOcean kernel.
+-
+-    TODO #924 - currently this xfails because we don't resolve the type of
+-    the actual argument.
+-
+     '''
+-    code = (
+-        "module psy_single_invoke_test\n"
+-        "  use field_mod, only: r2d_field\n"
+-        "  use kind_params_mod\n"
+-        "  implicit none\n"
+-        "  contains\n"
+-        "  subroutine invoke_0_compute_cu(cu_fld, pf, u_fld)\n"
+-        "    type(r2d_field), intent(inout) :: cu_fld, pf, u_fld\n"
+-        "    integer j, i\n"
+-        "    do j = cu_fld%internal%ystart, cu_fld%internal%ystop, 1\n"
+-        "      do i = cu_fld%internal%xstart, cu_fld%internal%xstop, 1\n"
+-        "        call compute_cu_code(i, j, cu_fld%data, pf%data, "
+-        "u_fld%data)\n"
+-        "      end do\n"
+-        "    end do\n"
+-        "  end subroutine invoke_0_compute_cu\n"
+-        "  subroutine compute_cu_code(i, j, cu, p, u)\n"
+-        "    implicit none\n"
+-        "    integer,  intent(in) :: i, j\n"
+-        "    real(go_wp), intent(out), dimension(:,:) :: cu\n"
+-        "    real(go_wp), intent(in),  dimension(:,:) :: p, u\n"
+-        "    cu(i,j) = 0.5d0*(p(i,j)+p(i-1,j))*u(i,j)\n"
+-        "  end subroutine compute_cu_code\n"
+-        "end module psy_single_invoke_test\n"
+-    )
+-    # Set up include_path to import the proper module
+-    src_dir = os.path.join(
+-        os.path.dirname(os.path.abspath(__file__)),
+-        "../../../../../external/dl_esm_inf/finite_difference/src")
+-    monkeypatch.setattr(Config.get(), '_include_paths', [str(src_dir)])
+-    monkeypatch.setattr(fortran_reader._processor, "_modules_to_resolve",
+-                        ["kind_params_mod"])
+-    psyir = fortran_reader.psyir_from_source(code)
++    _, invoke = get_invoke("single_invoke.f90", "gocean",
++                           dist_mem=False, idx=0)
++
++    kmit = KernelModuleInlineTrans()
+     inline_trans = InlineTrans()
+-    with pytest.raises(TransformationError) as err:
+-        inline_trans.apply(
+-            psyir.walk(Call)[0],
+-            use_first_callee_and_no_arg_check=True
+-        )
+-    if ("actual argument 'cu_fld%data' corresponding to an array formal "
+-            "argument ('cu') is unknown" in str(err.value)):
+-        pytest.xfail(
+-            "TODO #924 - extend validation to attempt to resolve type of "
+-            "actual argument.")
+-    output = fortran_writer(psyir)
+-    assert ("    do j = cu_fld%internal%ystart, cu_fld%internal%ystop, 1\n"
+-            "      do i = cu_fld%internal%xstart, cu_fld%internal%xstop, 1\n"
+-            "        cu_fld%data(i,j) = 0.5d0 * (pf%data(i,j) + "
+-            "pf%data(i - 1,j)) * u_fld%data(i,j)\n"
+-            "      enddo\n"
+-            "    enddo\n" in output)
++
++    # First module inline all kernels, and lower them (i.e.
++    # replace invokes with calls)
++    for kern in invoke.schedule.walk(Kern):
++        kmit.apply(kern)
++        kern.lower_to_language_level()
++    # Then inline the calls
++    for call in invoke.schedule.walk(Call):
++        inline_trans.apply(call)
++
++    output = fortran_writer(invoke.schedule)
++    expected = ("  do j = cu_fld%internal%ystart, cu_fld%internal%ystop, 1\n"
++                "    do i = cu_fld%internal%xstart, cu_fld%internal%xstop, 1\n"
++                "      cu_fld%data(i,j) = 0.5d0 * (p_fld%data(i + 1,j) + "
++                "p_fld%data(i,j)) * u_fld%data(i,j)\n"
++                "    enddo\n"
++                "  enddo")
++    assert expected in output
+ 
+ 
+ def test_apply_struct_arg(fortran_reader, fortran_writer, tmpdir):
+diff --git a/src/psyclone/tests/psyir/transformations/omp_task_transformations_test.py b/src/psyclone/tests/psyir/transformations/omp_task_transformations_test.py
+index 5def2fe5e5f..496cf25abba 100644
+--- a/src/psyclone/tests/psyir/transformations/omp_task_transformations_test.py
++++ b/src/psyclone/tests/psyir/transformations/omp_task_transformations_test.py
+@@ -45,7 +45,7 @@
+ from psyclone.psyir.transformations import TransformationError
+ from psyclone.transformations import OMPParallelTrans, \
+     OMPSingleTrans
+-from psyclone.psyir.transformations import InlineTrans, OMPTaskTrans
++from psyclone.psyir.transformations import OMPTaskTrans
+ from psyclone.tests.utilities import get_invoke
+ 
+ GOCEAN_BASE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+@@ -145,7 +145,7 @@ def test_omptask_apply(fortran_reader, fortran_writer):
+     assert out == correct
+ 
+ 
+-def test_omptask_apply_kern(fortran_reader, fortran_writer):
++def test_omptask_apply_kern(fortran_reader):
+     '''
+     Check that the OMPTaskTrans apply method correctly kernel module inlines
+     and inlines a called routine.
+@@ -187,37 +187,20 @@ def test_omptask_apply_kern(fortran_reader, fortran_writer):
+     assert len(my_test.walk(Call, Kern)) == 0
+ 
+ 
+-def test_omptask_inline_kernels(monkeypatch):
++def test_omptask_inline_kernels() -> None:
+     '''Test the _inline_kernels functionality up to inlining of Call nodes.'''
+     _, invoke = get_invoke("single_invoke.f90", "gocean",
+                            dist_mem=False, idx=0)
+     taskt = OMPTaskTrans()
+     schedule = invoke.schedule
+ 
+-    # Currently the InlineTrans validation will reject the GOcean kernel call
+-    # because it can't determine the type of `fld%data` being passed in.
+-    with pytest.raises(TransformationError) as err:
+-        taskt._inline_kernels(schedule.children[0])
+-
+-    assert (
+-        "CallMatchingArgumentsNotFound: Argument type mismatch of call"
+-        " argument 'cu_fld%data' (UnresolvedType) and routine argument 'cu' "
+-        "(Array" in str(err.value)
+-    )
+-    # If we monkeypatch the validate(), get_callee() and
+-    # _check_argument_type_matches methods then it should succeed.
+-    monkeypatch.setattr(InlineTrans, "validate",
+-                        lambda _1, _2, routine,
+-                        use_first_callee_and_no_arg_check,
+-                        permit_codeblocks, permit_unsupported_type_args: None)
+-    call = schedule.children[0].loop_body[0].loop_body[0]
+-    callee = call.get_callees()[0]
+-    monkeypatch.setattr(call, "get_callee",
+-                        lambda use_first_callee_and_no_arg_check: (callee, []))
+-    monkeypatch.setattr(call, "_check_argument_type_matches",
+-                        lambda call_arg, routine_arg: None)
++    # Make sure we indeed have a kernel before inlining:
++    assert schedule.walk(Kern)
+     taskt._inline_kernels(schedule.children[0])
++    # Since the PSyIR should have been lowered as part of the inlining,
++    # we need to also check that there are no calls remaining.
+     assert not schedule.walk(Kern)
++    assert not schedule.walk(Call)
+ 
+ 
+ # This test relies on inline functionality not yet supported
+diff --git a/src/psyclone/tests/test_files/gocean1p0/compute_cu_mod.f90 b/src/psyclone/tests/test_files/gocean1p0/compute_cu_mod.f90
+index 227593188e1..3e7980fcd39 100644
+--- a/src/psyclone/tests/test_files/gocean1p0/compute_cu_mod.f90
++++ b/src/psyclone/tests/test_files/gocean1p0/compute_cu_mod.f90
+@@ -5,7 +5,7 @@ module compute_cu_mod
+   use argument_mod
+   use field_mod
+   use grid_mod
+-  use kind_params_mod
++  use kind_params_mod, only: go_wp
+   use kernel_mod
+   implicit none
+ 

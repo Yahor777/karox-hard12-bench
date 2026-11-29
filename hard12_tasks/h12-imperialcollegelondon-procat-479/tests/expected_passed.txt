@@ -1,0 +1,2 @@
+tests/main/test_models_utils.py::TestProjectWarnings::test_pass
+tests/main/test_models_utils.py::TestProjectWarnings::test_project_has_funding

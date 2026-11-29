@@ -1,0 +1,8 @@
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_scanprosite_output_not_implemented
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_scanprosite_pdb
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_scanprosite_swissprot
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_scanprosite_trembl
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_prodoc_html
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_prodoc_raw
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_prosite_html
+Tests/test_ExPASy.py::ExPASyOnlineTests::test_prosite_raw

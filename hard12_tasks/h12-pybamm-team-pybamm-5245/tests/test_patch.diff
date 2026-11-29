@@ -1,0 +1,13 @@
+diff --git a/tests/unit/test_expression_tree/test_operations/test_latexify.py b/tests/unit/test_expression_tree/test_operations/test_latexify.py
+index dddbe2a3c2..7935165319 100644
+--- a/tests/unit/test_expression_tree/test_operations/test_latexify.py
++++ b/tests/unit/test_expression_tree/test_operations/test_latexify.py
+@@ -92,3 +92,8 @@ def test_sympy_preview(self):
+             filename = f"{uuid.uuid4()}.{ext}"
+             model_spme.latexify(filename)
+             os.remove(filename)
++
++    def test_latexify_with_lithium_plating(self):
++        model = pybamm.lithium_ion.SPM(options={"lithium plating": "irreversible"})
++        # Should not raise KeyError
++        model.latexify()

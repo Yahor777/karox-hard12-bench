@@ -1,0 +1,7 @@
+tests/client/test_base_client.py::test_transport_async_context_manager
+tests/client/test_base_client.py::test_transport_async_context_manager_on_exception
+tests/client/test_base_client.py::test_send_message_callsite_config_overrides_non_streaming
+tests/client/test_base_client.py::test_send_message_callsite_config_overrides_streaming
+tests/client/test_base_client.py::test_send_message_non_streaming
+tests/client/test_base_client.py::test_send_message_non_streaming_agent_capability_false
+tests/client/test_base_client.py::test_send_message_streaming

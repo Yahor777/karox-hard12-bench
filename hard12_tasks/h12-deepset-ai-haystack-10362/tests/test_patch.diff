@@ -1,0 +1,71 @@
+diff --git a/test/tools/test_component_tool.py b/test/tools/test_component_tool.py
+index e405b26a948..e650ed45488 100644
+--- a/test/tools/test_component_tool.py
++++ b/test/tools/test_component_tool.py
+@@ -12,6 +12,7 @@
+ from openai.types.chat.chat_completion import Choice
+ 
+ from haystack import Pipeline, SuperComponent, component
++from haystack.components.agents import Agent
+ from haystack.components.builders import PromptBuilder
+ from haystack.components.generators.chat import OpenAIChatGenerator
+ from haystack.components.tools import ToolInvoker
+@@ -500,6 +501,25 @@ def test_warm_up_is_idempotent(self):
+         # Component's warm_up should only be called once
+         component.warm_up.assert_called_once()
+ 
++    def test_from_component_with_callable_params_skipped(self, monkeypatch):
++        monkeypatch.setenv("OPENAI_API_KEY", "test-api-key")
++        agent = Agent(chat_generator=OpenAIChatGenerator(model="gpt-4o-mini"))
++
++        tool = ComponentTool(
++            component=agent,
++            name="agent_tool",
++            description="An agent tool",
++            outputs_to_string={"source": "last_message"},
++        )
++
++        assert tool.name == "agent_tool"
++        assert tool.description == "An agent tool"
++
++        param_names = list(tool.parameters.get("properties", {}).keys())
++        assert "snapshot_callback" not in param_names
++        assert "streaming_callback" not in param_names
++        assert "messages" in param_names
++
+ 
+ class TestComponentToolInPipeline:
+     @pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="OPENAI_API_KEY not set")
+diff --git a/test/tools/test_from_function.py b/test/tools/test_from_function.py
+index 888d73e8107..8f55d5588a8 100644
+--- a/test/tools/test_from_function.py
++++ b/test/tools/test_from_function.py
+@@ -2,7 +2,7 @@
+ #
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-from typing import Annotated, Literal
++from typing import Annotated, Callable, Literal
+ 
+ import pytest
+ 
+@@ -100,6 +100,19 @@ def function_with_invalid_type_hint(city: "invalid") -> str:  # noqa: F821
+         create_tool_from_function(function=function_with_invalid_type_hint)
+ 
+ 
++def test_from_function_with_callable_params_skipped():
++    def function_with_callback(query: str, callback: Callable[[str], None] | None = None) -> str:
++        """A function with a callable parameter."""
++        return query
++
++    tool = create_tool_from_function(function=function_with_callback)
++
++    assert tool.name == "function_with_callback"
++    param_names = list(tool.parameters.get("properties", {}).keys())
++    assert "callback" not in param_names
++    assert "query" in param_names
++
++
+ def test_tool_decorator():
+     @tool
+     def get_weather(city: str) -> str:

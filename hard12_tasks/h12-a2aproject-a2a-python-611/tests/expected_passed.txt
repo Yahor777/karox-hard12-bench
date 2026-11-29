@@ -1,0 +1,17 @@
+tests/utils/test_telemetry.py::test_env_var_controls_instrumentation[-False]
+tests/utils/test_telemetry.py::test_env_var_controls_instrumentation[false-False]
+tests/utils/test_telemetry.py::test_env_var_disabled_logs_message
+tests/utils/test_telemetry.py::test_env_var_controls_instrumentation[None-True]
+tests/utils/test_telemetry.py::test_env_var_controls_instrumentation[True-True]
+tests/utils/test_telemetry.py::test_env_var_controls_instrumentation[true-True]
+tests/utils/test_telemetry.py::test_trace_class_dunder_not_traced
+tests/utils/test_telemetry.py::test_trace_class_exclude_list
+tests/utils/test_telemetry.py::test_trace_class_include_list
+tests/utils/test_telemetry.py::test_trace_function_async_attribute_extractor_called
+tests/utils/test_telemetry.py::test_trace_function_async_exception
+tests/utils/test_telemetry.py::test_trace_function_async_success
+tests/utils/test_telemetry.py::test_trace_function_sync_attribute_extractor_called
+tests/utils/test_telemetry.py::test_trace_function_sync_attribute_extractor_error_logged
+tests/utils/test_telemetry.py::test_trace_function_sync_exception
+tests/utils/test_telemetry.py::test_trace_function_sync_success
+tests/utils/test_telemetry.py::test_trace_function_with_args_and_attributes

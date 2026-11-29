@@ -1,0 +1,138 @@
+diff --git a/tests/platforms/macOS/app/test_create.py b/tests/platforms/macOS/app/test_create.py
+index 989025bab..b5199b27c 100644
+--- a/tests/platforms/macOS/app/test_create.py
++++ b/tests/platforms/macOS/app/test_create.py
+@@ -421,6 +421,7 @@ def test_install_app_packages(
+     create_command.find_binary_packages.assert_called_once_with(
+         bundle_path / f"app_packages.{host_arch}",
+         universal_suffix="_universal2",
++        other_suffix=f"_{other_arch}",
+     )
+ 
+     # A request was made to install requirements
+@@ -553,6 +554,7 @@ def test_min_os_version(create_command, first_app_templated, old_config, tmp_pat
+     create_command.find_binary_packages.assert_called_once_with(
+         bundle_path / "app_packages.arm64",
+         universal_suffix="_universal2",
++        other_suffix="_x86_64",
+     )
+ 
+     # A request was made to install requirements
+@@ -700,6 +702,7 @@ def test_default_min_os_version(
+     create_command.find_binary_packages.assert_called_once_with(
+         bundle_path / "app_packages.arm64",
+         universal_suffix="_universal2",
++        other_suffix="_x86_64",
+     )
+ 
+     # A request was made to install requirements
+@@ -838,6 +841,7 @@ def test_install_app_packages_no_binary(
+     create_command.find_binary_packages.assert_called_once_with(
+         bundle_path / f"app_packages.{host_arch}",
+         universal_suffix="_universal2",
++        other_suffix=f"_{other_arch}",
+     )
+ 
+     # A request was made to install requirements
+@@ -938,6 +942,7 @@ def test_install_app_packages_failure(create_command, first_app_templated, tmp_p
+     create_command.find_binary_packages.assert_called_once_with(
+         bundle_path / "app_packages.arm64",
+         universal_suffix="_universal2",
++        other_suffix="_x86_64",
+     )
+ 
+     # A request was made to install requirements
+diff --git a/tests/platforms/macOS/test_AppPackagesMergeMixin__find_binary_packages.py b/tests/platforms/macOS/test_AppPackagesMergeMixin__find_binary_packages.py
+index 7f8088572..407d40402 100644
+--- a/tests/platforms/macOS/test_AppPackagesMergeMixin__find_binary_packages.py
++++ b/tests/platforms/macOS/test_AppPackagesMergeMixin__find_binary_packages.py
+@@ -49,18 +49,55 @@ def test_find_binary_packages(dummy_command, tmp_path):
+         version="9.9.9",
+         tag="macOS_13_arm64",
+     )
++    # Packages with multiple binary tags (see #2690)
++    # Multiple tags, where universal2 duplicates explicit tagging
++    create_installed_package(
++        tmp_path / "app-packages",
++        "multi-tagged-binary-package-1",
++        version="3.4.7",
++        tag=["macOS_11_x86-64", "macOS_11_arm64", "macOS_11_universal2"],
++    )
++    # Universal2 even though it isn't tagged as such
++    create_installed_package(
++        tmp_path / "app-packages",
++        "multi-tagged-binary-package-2",
++        version="3.4.8",
++        tag=["macOS_11_x86-64", "macOS_11_arm64"],
++    )
++    # Multiple tagged, but not a universal pair
++    create_installed_package(
++        tmp_path / "app-packages",
++        "multi-tagged-binary-package-3",
++        version="3.4.9",
++        tag=["macOS_11_arm64", "macOS_11_ppc"],
++    )
++    # Multiple tagged, includes universal and host, but *not* other
++    create_installed_package(
++        tmp_path / "app-packages",
++        "multi-tagged-binary-package-4",
++        version="3.4.10",
++        tag=["macOS_11_arm64", "macOS_11_universal2"],
++    )
++    # Multiple tagged, includes universal and other, but *not* host
++    create_installed_package(
++        tmp_path / "app-packages",
++        "multi-tagged-binary-package-5",
++        version="3.4.11",
++        tag=["macOS_11_x86_64", "macOS_11_universal2"],
++    )
+ 
+     binary_packages = dummy_command.find_binary_packages(
+         tmp_path / "app-packages",
+         universal_suffix="_universal2",
++        other_suffix="_x86-64",
+     )
+ 
+     # Binary wheels are discovered. We don't care about the order they are returned in,
+     # just that they're all found.
+-    assert len(binary_packages) == 2
+     assert set(binary_packages) == {
+         ("binary-package-1", "3.4.5"),
+         ("binary-package-2", "3.4.6"),
++        ("multi-tagged-binary-package-3", "3.4.9"),
+     }
+ 
+ 
+diff --git a/tests/utils.py b/tests/utils.py
+index 1945259eb..ca80cf095 100644
+--- a/tests/utils.py
++++ b/tests/utils.py
+@@ -193,13 +193,13 @@ def _download_file(url, download_path, role):
+ def distinfo_metadata(
+     package: str = "dummy",
+     version: str = "1.2.3",
+-    tag: str = "py3-none-any",
++    tag: str | list[str] = "py3-none-any",
+ ):
+     """Generate the content for a distinfo folder.
+ 
+     :param package: The name of the package.
+     :param version: The version number of the package.
+-    :param tag: The packaging tag for the package.
++    :param tag: The packaging tag (or tags) for the package.
+     """
+     content = []
+ 
+@@ -221,7 +221,11 @@ def distinfo_metadata(
+     wheel["Wheel-Version"] = "1.0"
+     wheel["Generator"] = "test-case"
+     wheel["Root-Is-Purelib"] = "true" if tag == "py3-none-any" else "false"
+-    wheel["Tag"] = tag
++    if isinstance(tag, str):
++        wheel["Tag"] = tag
++    else:
++        for value in tag:
++            wheel["Tag"] = value
+     content.append((f"{package}-{version}.dist-info/WHEEL", str(wheel)))
+ 
+     # RECORD

@@ -1,0 +1,9 @@
+tests/sql/column/test_column_merge.py::test_merge_into_using_subquery_tsql
+tests/sql/column/test_column_merge.py::test_merge_into_insert
+tests/sql/column/test_column_merge.py::test_merge_into_insert_one_column
+tests/sql/column/test_column_merge.py::test_merge_into_insert_with_constant
+tests/sql/column/test_column_merge.py::test_merge_into_update
+tests/sql/column/test_column_merge.py::test_merge_into_update_multiple_columns
+tests/sql/column/test_column_merge.py::test_merge_into_update_multiple_columns_with_constant
+tests/sql/column/test_column_merge.py::test_merge_into_update_multiple_match
+tests/sql/column/test_column_merge.py::test_merge_into_using_subquery

@@ -1,0 +1,9 @@
+test/integration/cps/test_cps.py::test_cps_component_single[False]
+test/integration/cps/test_cps.py::test_cps_component_single[True]
+test/integration/cps/test_cps.py::test_cps
+test/integration/cps/test_cps.py::test_cps_header
+test/integration/cps/test_cps.py::test_cps_in_pkg
+test/integration/cps/test_cps.py::test_cps_merge
+test/integration/cps/test_cps.py::test_cps_shared_in_pkg
+test/integration/cps/test_cps.py::test_cps_static_lib
+test/integration/cps/test_cps.py::test_extended_cpp_info

@@ -1,0 +1,4 @@
+tests/main/test_models_utils.py::TestProjectWarnings::test_warn_phase_days
+tests/main/test_models_utils.py::TestProjectWarnings::test_warn_phase_lifetime
+tests/main/test_models_utils.py::TestProjectWarnings::test_pass
+tests/main/test_models_utils.py::TestProjectWarnings::test_project_has_funding

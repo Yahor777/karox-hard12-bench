@@ -1,0 +1,122 @@
+diff --git a/nilearn/_utils/tests/test_common.py b/nilearn/_utils/tests/test_common.py
+index 4b4fa035d56..724b32e8e7b 100644
+--- a/nilearn/_utils/tests/test_common.py
++++ b/nilearn/_utils/tests/test_common.py
+@@ -42,7 +42,7 @@ def test_number_public_functions():
+     If this is intentional, then the number should be updated in the test.
+     Otherwise it means that the public API of nilearn has changed by mistake.
+     """
+-    assert len({_[0] for _ in all_functions(return_private=False)}) == 274
++    assert len({_[0] for _ in all_functions(return_private=False)}) == 273
+ 
+ 
+ @pytest.mark.skipif(
+diff --git a/nilearn/glm/tests/test_second_level.py b/nilearn/glm/tests/test_second_level.py
+index e06dd746c9c..6ff86df541e 100644
+--- a/nilearn/glm/tests/test_second_level.py
++++ b/nilearn/glm/tests/test_second_level.py
+@@ -989,6 +989,7 @@ def test_fmri_inputs_for_non_parametric_inference_errors(
+         non_parametric_inference("random string object")
+ 
+ 
++@pytest.mark.slow
+ def test_second_level_glm_computation(n_subjects):
+     func_img, mask = fake_fmri_data()
+ 
+diff --git a/nilearn/image/tests/test_image.py b/nilearn/image/tests/test_image.py
+index 08330ff2296..83e02c082a2 100644
+--- a/nilearn/image/tests/test_image.py
++++ b/nilearn/image/tests/test_image.py
+@@ -1800,6 +1800,10 @@ def test_concat_niimgs_errors(affine_eye, shape_3d_default):
+     ):
+         concat_imgs([img5d, img5d])
+ 
++    # check error when an empty list is specified
++    with pytest.raises(TypeError, match="empty objects"):
++        concat_imgs([])
++
+ 
+ def test_concat_niimgs(affine_eye, tmp_path):
+     # create images different in affine and 3D/4D shape
+diff --git a/nilearn/maskers/tests/test_html_report.py b/nilearn/maskers/tests/test_html_report.py
+index 459e8f2153c..5c5fdb66832 100644
+--- a/nilearn/maskers/tests/test_html_report.py
++++ b/nilearn/maskers/tests/test_html_report.py
+@@ -286,6 +286,7 @@ def test_nifti_labels_masker_report_no_image_for_fit(
+ ]
+ 
+ 
++@pytest.mark.slow
+ def test_nifti_labels_masker_report(
+     img_3d_rand_eye,
+     img_mask_eye,
+@@ -392,6 +393,7 @@ def test_nifti_masker_4d_reports(img_mask_eye, affine_eye):
+     generate_and_check_masker_report(masker)
+ 
+ 
++@pytest.mark.slow
+ def test_nifti_masker_overlaid_report(
+     matplotlib_pyplot,  # noqa: ARG001
+     img_fmri,
+diff --git a/nilearn/plotting/image/tests/test_img_plotting.py b/nilearn/plotting/image/tests/test_img_plotting.py
+index fdf4d8f92bf..2a5226a8151 100644
+--- a/nilearn/plotting/image/tests/test_img_plotting.py
++++ b/nilearn/plotting/image/tests/test_img_plotting.py
+@@ -173,6 +173,7 @@ def test_plot_with_nans(plot_func, img_3d_mni):
+     plot_func(_add_nans_to_img(img_3d_mni))
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "plot_func", [plot_roi, plot_stat_map, plot_glass_brain]
+ )
+@@ -204,6 +205,7 @@ def test_plotting_functions_with_display_mode_tiled(plot_func, img_3d_mni):
+     plt.close()
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize("plot_func", [plot_stat_map, plot_img])
+ @pytest.mark.parametrize(
+     "threshold, expected_ticks",
+diff --git a/nilearn/regions/tests/test_region_extractor.py b/nilearn/regions/tests/test_region_extractor.py
+index 52890be6b16..574acd32cbd 100644
+--- a/nilearn/regions/tests/test_region_extractor.py
++++ b/nilearn/regions/tests/test_region_extractor.py
+@@ -13,7 +13,7 @@
+ from nilearn._utils.tags import SKLEARN_LT_1_6
+ from nilearn.conftest import _affine_eye, _img_4d_zeros, _shape_3d_large
+ from nilearn.exceptions import DimensionError
+-from nilearn.image import get_data
++from nilearn.image import get_data, threshold_img
+ from nilearn.regions import (
+     RegionExtractor,
+     connected_label_regions,
+@@ -242,6 +242,28 @@ def test_connected_regions_different_results_with_different_mask_images(
+     )
+ 
+ 
++def test_connected_regions_no_regions(map_img_3d):
++    """Test if nilearn.regions.region_extractor.connected_regions raises
++    warning when no supra-threshold regions are found.
++
++    See issue : https://github.com/nilearn/nilearn/issues/5906
++    """
++    pos_thresholded_img = threshold_img(
++        map_img_3d,
++        threshold="99.9%",
++        copy=True,
++        two_sided=False,
++        copy_header=True,
++    )
++    with pytest.warns(UserWarning, match="No supra threshold regions"):
++        pos_regions_img, pos_index = connected_regions(
++            pos_thresholded_img, min_region_size=1000
++        )
++
++        assert pos_regions_img is None
++        assert pos_index is None
++
++
+ def test_invalid_threshold_strategies(dummy_map):
+     extract_strategy_check = RegionExtractor(
+         dummy_map, thresholding_strategy="n_"

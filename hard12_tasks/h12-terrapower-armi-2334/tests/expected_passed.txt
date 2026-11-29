@@ -1,0 +1,8 @@
+armi/tests/test_plugins.py::TestPluginRegistration::test_beforeReactorConstructionHook
+armi/tests/test_plugins.py::TestPlugin::test_defineBlueprintsSections
+armi/tests/test_plugins.py::TestPlugin::test_exposeInterfaces
+armi/tests/test_plugins.py::TestPluginBasics::test_defineParameters
+armi/tests/test_plugins.py::TestPluginBasics::test_exposeInterfaces
+armi/tests/test_plugins.py::TestPluginBasics::test_pluginsExposeInterfaces
+armi/tests/test_plugins.py::TestPluginRegistration::test_axialExpansionHook
+armi/tests/test_plugins.py::TestPluginRegistration::test_defineFlags
