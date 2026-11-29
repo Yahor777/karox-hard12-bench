@@ -1,0 +1,35 @@
+diff --git a/src/pipecat/evals/scenario.py b/src/pipecat/evals/scenario.py
+index d050294..5718199 100644
+--- a/src/pipecat/evals/scenario.py
++++ b/src/pipecat/evals/scenario.py
+@@ -327,7 +327,18 @@ class EvalScenario:
+         # scenario file's directory. Register the constructor on a private loader
+         # subclass (not the global SafeLoader) so it has no global side effects.
+         class _Loader(yaml.SafeLoader):
+-            pass
++            def construct_mapping(self, node, deep=False):
++                # YAML 1.1 reads unquoted `dtmf: 010` as octal (8) and `0x10` as hex
++                # (16), losing the keypad digits. Keep the original token for `dtmf:`.
++                for key_node, value_node in node.value:
++                    if (
++                        isinstance(key_node, yaml.ScalarNode)
++                        and key_node.value == "dtmf"
++                        and isinstance(value_node, yaml.ScalarNode)
++                        and value_node.tag == "tag:yaml.org,2002:int"
++                    ):
++                        value_node.tag = "tag:yaml.org,2002:str"
++                return super().construct_mapping(node, deep)
+ 
+         YamlIncludeConstructor.add_to_loader_class(loader_class=_Loader, base_dir=str(path.parent))
+ 
+@@ -557,10 +568,6 @@ def _parse_dtmf(dtmf: Any, path: Path, turn_idx: int) -> str | None:
+     """Parse and validate a turn's ``dtmf:`` keypad sequence."""
+     if dtmf is None:
+         return None
+-    # YAML parses an unquoted digit sequence as an int (`dtmf: 123`); normalize so
+-    # both `dtmf: 123` and `dtmf: "123#"` work the same.
+-    if isinstance(dtmf, int):
+-        dtmf = str(dtmf)
+     if not isinstance(dtmf, str) or not dtmf:
+         raise ValueError(
+             f"{path}: turn #{turn_idx} 'dtmf:' must be a non-empty string of keypad entries"

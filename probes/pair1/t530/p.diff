@@ -1,0 +1,46 @@
+diff --git a/pyiceberg/table/__init__.py b/pyiceberg/table/__init__.py
+index 7f15246..96460a3 100644
+--- a/pyiceberg/table/__init__.py
++++ b/pyiceberg/table/__init__.py
+@@ -883,10 +883,7 @@ class Transaction:
+             raise ValueError("File paths must be unique")
+ 
+         if check_duplicate_files:
+-            import pyarrow.compute as pc
+-
+-            expr = pc.field("file_path").isin(file_paths)
+-            referenced_files = [file["file_path"] for file in self._table.inspect.data_files().filter(expr).to_pylist()]
++            referenced_files = _find_referenced_data_file_paths(self._table, set(file_paths))
+ 
+             if referenced_files:
+                 raise ValueError(f"Cannot add files that are already referenced by table, files: {', '.join(referenced_files)}")
+@@ -2231,6 +2228,29 @@ class WriteTask:
+         return f"00000-{self.task_id}-{self.write_uuid}.{extension}"
+ 
+ 
++def _find_referenced_data_file_paths(table: Table, file_paths: set[str]) -> list[str]:
++    """Return the paths in `file_paths` that are referenced by live data files of the table's current snapshot.
++
++    Streams the manifest entries of the current snapshot and short-circuits on path membership,
++    without materializing the full set of data files.
++    """
++    snapshot = table.current_snapshot()
++    if snapshot is None or not file_paths:
++        return []
++
++    def _matches(manifest: ManifestFile) -> list[str]:
++        if manifest.content != ManifestContent.DATA:
++            return []
++        return [
++            entry.data_file.file_path
++            for entry in manifest.fetch_manifest_entry(table.io)
++            if entry.data_file.content == DataFileContent.DATA and entry.data_file.file_path in file_paths
++        ]
++
++    executor = ExecutorFactory.get_or_create()
++    return [path for matches in executor.map(_matches, snapshot.manifests(table.io)) for path in matches]
++
++
+ def _parquet_files_to_data_files(table_metadata: TableMetadata, file_paths: list[str], io: FileIO) -> Iterable[DataFile]:
+     """Convert a list files into DataFiles.
+ 

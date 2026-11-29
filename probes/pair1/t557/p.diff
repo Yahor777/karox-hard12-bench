@@ -1,0 +1,24 @@
+diff --git a/smart_open/http.py b/smart_open/http.py
+index f512739..4381178 100644
+--- a/smart_open/http.py
++++ b/smart_open/http.py
+@@ -264,6 +264,19 @@ class SeekableBufferedInputBase(BufferedInputBase):
+         if self._current_pos == new_pos:
+             return self._current_pos
+ 
++        # Forward seek within the already-buffered data: skip ahead in the
++        # buffer instead of issuing a new HTTP request.
++        if self._current_pos < new_pos and self._read_buffer is not None:
++            buffer_end = self._current_pos + len(self._read_buffer)
++            if new_pos <= buffer_end:
++                logger.debug(
++                    "http seeking within buffer from current_pos: %d to new_pos: %d",
++                    self._current_pos, new_pos,
++                )
++                self._read_buffer.read(new_pos - self._current_pos)
++                self._current_pos = new_pos
++                return self._current_pos
++
+         logger.debug("http seeking from current_pos: %d to new_pos: %d", self._current_pos, new_pos)
+ 
+         self._current_pos = new_pos

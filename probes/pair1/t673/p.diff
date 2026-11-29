@@ -1,0 +1,48 @@
+diff --git a/src/pyqasm/scope.py b/src/pyqasm/scope.py
+index 12484ee..e0f8ef5 100644
+--- a/src/pyqasm/scope.py
++++ b/src/pyqasm/scope.py
+@@ -222,6 +222,30 @@ class ScopeManager:
+             return var_found
+         return None
+ 
++    def get_register_from_visible_scope(self, var_name: str) -> Variable | None:
++        """
++        Retrieve a quantum / classical register visible from the current scope.
++
++        Unlike `get_from_visible_scope`, inside a box scope this also finds
++        non-constant variables of the enclosing scopes, since a box inherits the
++        enclosing scope (e.g. a classical register used as a measurement target).
++        Other lookups keep the restriction on non-constant global variables.
++
++        Args:
++            var_name (str): The name of the register to retrieve.
++
++        Returns:
++            Variable | None: The register if found, None otherwise.
++        """
++        if self.in_box_scope():
++            for scope, context in zip(reversed(self._scope), reversed(self._context)):
++                if var_name in scope:
++                    return scope[var_name]
++                if context not in (Context.BOX, Context.BLOCK):
++                    # reached the boundary scope (global / function / gate)
++                    break
++        return self.get_from_visible_scope(var_name)
++
+     def get_from_global_scope(self, var_name: str) -> Variable | None:
+         """
+         Retrieve a variable from the global scope.
+diff --git a/src/pyqasm/visitor.py b/src/pyqasm/visitor.py
+index e4c5dec..1eda382 100644
+--- a/src/pyqasm/visitor.py
++++ b/src/pyqasm/visitor.py
+@@ -330,7 +330,7 @@ class QasmVisitor:
+                 continue
+ 
+             max_register_size = 0
+-            reg_var = self._scope_manager.get_from_visible_scope(reg_name)
++            reg_var = self._scope_manager.get_register_from_visible_scope(reg_name)
+             if reg_var is None:
+                 if function_qubit_sizes is None:
+                     err_msg = (

@@ -1,0 +1,46 @@
+diff --git a/pyiceberg/table/__init__.py b/pyiceberg/table/__init__.py
+index 7f15246..af3260a 100644
+--- a/pyiceberg/table/__init__.py
++++ b/pyiceberg/table/__init__.py
+@@ -861,6 +861,29 @@ class Transaction:
+ 
+         return UpsertResult(rows_updated=update_row_cnt, rows_inserted=insert_row_cnt)
+ 
++    def _referenced_data_file_paths(self, candidate_paths: set[str]) -> list[str]:
++        """Return the paths in candidate_paths that are referenced by live data files of the current snapshot.
++
++        Streams the data manifests of the current snapshot and checks each entry's file path against the
++        candidate set, instead of materializing every data file of the snapshot.
++        """
++        snapshot = self.table_metadata.current_snapshot()
++        if snapshot is None:
++            return []
++
++        io = self._table.io
++        data_manifests = [manifest for manifest in snapshot.manifests(io) if manifest.content == ManifestContent.DATA]
++
++        def _matches(manifest: ManifestFile) -> list[str]:
++            return [
++                entry.data_file.file_path
++                for entry in manifest.fetch_manifest_entry(io, discard_deleted=True)
++                if entry.data_file.content == DataFileContent.DATA and entry.data_file.file_path in candidate_paths
++            ]
++
++        executor = ExecutorFactory.get_or_create()
++        return [path for matches in executor.map(_matches, data_manifests) for path in matches]
++
+     def add_files(
+         self,
+         file_paths: list[str],
+@@ -883,10 +906,7 @@ class Transaction:
+             raise ValueError("File paths must be unique")
+ 
+         if check_duplicate_files:
+-            import pyarrow.compute as pc
+-
+-            expr = pc.field("file_path").isin(file_paths)
+-            referenced_files = [file["file_path"] for file in self._table.inspect.data_files().filter(expr).to_pylist()]
++            referenced_files = self._referenced_data_file_paths(set(file_paths))
+ 
+             if referenced_files:
+                 raise ValueError(f"Cannot add files that are already referenced by table, files: {', '.join(referenced_files)}")

@@ -1,0 +1,67 @@
+diff --git a/moto/transfer/types.py b/moto/transfer/types.py
+index 57f3be2..b3fe2cf 100644
+--- a/moto/transfer/types.py
++++ b/moto/transfer/types.py
+@@ -115,6 +115,26 @@ class ServerState(str, Enum):
+ AS2_TRANSPORTS_TYPE = list[Literal["HTTP"]]
+ 
+ 
++def _remove_unset_values(data: Any) -> Any:
++    """
++    Recursively drop optional fields that were not set (value is None), and
++    nested structures that are left empty as a result, as AWS does not return them.
++    """
++    if isinstance(data, dict):
++        cleaned = {}
++        for key, value in data.items():
++            if value is None:
++                continue
++            value = _remove_unset_values(value)
++            if isinstance(value, dict) and not value:
++                continue
++            cleaned[key] = value
++        return cleaned
++    if isinstance(data, list):
++        return [_remove_unset_values(item) for item in data]
++    return data
++
++
+ @dataclass
+ class Server(BaseModel):
+     region_name: str
+@@ -228,10 +248,10 @@ class Server(BaseModel):
+                 "OnPartialUpload": on_partial_upload,
+             },
+         }
+-        return server
++        return _remove_unset_values(server)
+ 
+     def to_short_dict(self) -> dict[str, Any]:
+-        return {
++        server: dict[str, Any] = {
+             "Arn": self.arn,
+             "Domain": self.domain,
+             "EndpointType": self.endpoint_type,
+@@ -241,6 +261,7 @@ class Server(BaseModel):
+             "State": self.state,
+             "UserCount": self.user_count,
+         }
++        return _remove_unset_values(server)
+ 
+ 
+ @dataclass
+@@ -307,11 +328,12 @@ class Connector(BaseModel):  # type: ignore[misc]
+                     "max_concurrent_connections"
+                 ),
+             }
+-        return connector
++        return _remove_unset_values(connector)
+ 
+     def to_short_dict(self) -> dict[str, str]:
+-        return {
++        connector: dict[str, str] = {
+             "Arn": self.arn,
+             "ConnectorId": self.connector_id,
+             "Url": self.url,
+         }
++        return _remove_unset_values(connector)

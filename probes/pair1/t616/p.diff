@@ -1,0 +1,124 @@
+diff --git a/moto/kms/exceptions.py b/moto/kms/exceptions.py
+index 5a8ad4f..a1731fd 100644
+--- a/moto/kms/exceptions.py
++++ b/moto/kms/exceptions.py
+@@ -49,6 +49,18 @@ class InvalidCiphertextException(JsonRESTError):
+         self.description = '{"__type":"InvalidCiphertextException"}'
+ 
+ 
++class IncorrectKeyException(JsonRESTError):
++    code = 400
++
++    def __init__(self) -> None:
++        super().__init__(
++            "IncorrectKeyException",
++            "The key ID in the request does not identify a CMK that can decrypt the data",
++        )
++
++        self.description = '{"__type":"IncorrectKeyException"}'
++
++
+ class InvalidKeyUsageException(JsonRESTError):
+     code = 400
+ 
+diff --git a/moto/kms/models.py b/moto/kms/models.py
+index d2853d5..936629c 100644
+--- a/moto/kms/models.py
++++ b/moto/kms/models.py
+@@ -15,6 +15,8 @@ from moto.utilities.tagging_service import TaggingService
+ from moto.utilities.utils import get_partition
+ 
+ from .exceptions import (
++    AccessDeniedException,
++    IncorrectKeyException,
+     InvalidKeyUsageException,
+     KMSInvalidMacException,
+     ValidationException,
+@@ -596,15 +598,35 @@ class KmsBackend(BaseBackend):
+         arn = self.keys[key_id].arn
+         return ciphertext_blob, arn
+ 
++    def _validate_decrypting_key_id(self, key_id: str, ciphertext_key_id: str) -> None:
++        """Check that the caller-supplied key ID is the key the ciphertext was encrypted with."""
++        if key_id.startswith("alias/") or ":alias/" in key_id:
++            requested_key_id = self.get_key_id_from_alias(self.get_alias_name(key_id))
++        else:
++            requested_key_id = self.get_key_id(key_id)
++
++        if requested_key_id is None or requested_key_id not in self.keys:
++            raise AccessDeniedException(
++                "The ciphertext refers to a customer master key that does not exist, "
++                "does not exist in this region, or you are not allowed to access."
++            )
++        if requested_key_id != ciphertext_key_id:
++            raise IncorrectKeyException()
++
+     def decrypt(
+-        self, ciphertext_blob: bytes, encryption_context: dict[str, str]
++        self,
++        ciphertext_blob: bytes,
++        encryption_context: dict[str, str],
++        key_id: Optional[str] = None,
+     ) -> tuple[bytes, str]:
+-        plaintext, key_id = decrypt(
++        plaintext, ciphertext_key_id = decrypt(
+             master_keys=self.keys,
+             ciphertext_blob=ciphertext_blob,
+             encryption_context=encryption_context,
+         )
+-        arn = self.keys[key_id].arn
++        if key_id is not None:
++            self._validate_decrypting_key_id(key_id, ciphertext_key_id)
++        arn = self.keys[ciphertext_key_id].arn
+         return plaintext, arn
+ 
+     def re_encrypt(
+@@ -613,12 +635,14 @@ class KmsBackend(BaseBackend):
+         source_encryption_context: dict[str, str],
+         destination_key_id: str,
+         destination_encryption_context: dict[str, str],
++        source_key_id: Optional[str] = None,
+     ) -> tuple[bytes, str, str]:
+         destination_key_id = self.any_id_to_key_id(destination_key_id)
+ 
+         plaintext, decrypting_arn = self.decrypt(
+             ciphertext_blob=ciphertext_blob,
+             encryption_context=source_encryption_context,
++            key_id=source_key_id,
+         )
+         new_ciphertext_blob, encrypting_arn = self.encrypt(
+             key_id=destination_key_id,
+diff --git a/moto/kms/responses.py b/moto/kms/responses.py
+index 8ec091b..c0611ca 100644
+--- a/moto/kms/responses.py
++++ b/moto/kms/responses.py
+@@ -443,9 +443,12 @@ class KmsResponse(BaseResponse):
+         """https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html"""
+         ciphertext_blob = self._get_param("CiphertextBlob")
+         encryption_context = self._get_param("EncryptionContext", {})
++        key_id = self._get_param("KeyId")
+ 
+         plaintext, arn = self.kms_backend.decrypt(
+-            ciphertext_blob=ciphertext_blob, encryption_context=encryption_context
++            ciphertext_blob=ciphertext_blob,
++            encryption_context=encryption_context,
++            key_id=key_id,
+         )
+ 
+         plaintext_response = base64.b64encode(plaintext).decode("utf-8")
+@@ -456,6 +459,7 @@ class KmsResponse(BaseResponse):
+         """https://docs.aws.amazon.com/kms/latest/APIReference/API_ReEncrypt.html"""
+         ciphertext_blob = self._get_param("CiphertextBlob")
+         source_encryption_context = self._get_param("SourceEncryptionContext", {})
++        source_key_id = self._get_param("SourceKeyId")
+         destination_key_id = self._get_param("DestinationKeyId")
+         destination_encryption_context = self._get_param(
+             "DestinationEncryptionContext", {}
+@@ -472,6 +476,7 @@ class KmsResponse(BaseResponse):
+             source_encryption_context=source_encryption_context,
+             destination_key_id=destination_key_id,
+             destination_encryption_context=destination_encryption_context,
++            source_key_id=source_key_id,
+         )
+ 
+         response_ciphertext_blob = base64.b64encode(new_ciphertext_blob).decode("utf-8")

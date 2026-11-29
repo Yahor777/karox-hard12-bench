@@ -1,0 +1,15 @@
+diff --git a/src/pyqasm/visitor.py b/src/pyqasm/visitor.py
+index e4c5dec..058ed93 100644
+--- a/src/pyqasm/visitor.py
++++ b/src/pyqasm/visitor.py
+@@ -331,6 +331,10 @@ class QasmVisitor:
+ 
+             max_register_size = 0
+             reg_var = self._scope_manager.get_from_visible_scope(reg_name)
++            if reg_var is None and not qubits and self._scope_manager.in_box_scope():
++                # box statements inherit the enclosing scope, so classical registers
++                # declared in the outer (global) scope are accessible inside a box
++                reg_var = self._scope_manager.get_from_global_scope(reg_name)
+             if reg_var is None:
+                 if function_qubit_sizes is None:
+                     err_msg = (

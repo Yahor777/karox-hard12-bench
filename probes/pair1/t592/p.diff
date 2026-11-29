@@ -1,0 +1,76 @@
+diff --git a/src/sqlfluff/utils/reflow/reindent.py b/src/sqlfluff/utils/reflow/reindent.py
+index d0f2a15..6d47e57 100644
+--- a/src/sqlfluff/utils/reflow/reindent.py
++++ b/src/sqlfluff/utils/reflow/reindent.py
+@@ -629,6 +629,45 @@ def _revise_templated_lines(
+                 first_seg.pos_marker.working_line_no,
+             )
+             lines.remove(line)
++        elif _is_empty_templated_line(line, elements):
++            reflow_logger.debug(
++                "    Removing line %s from linting as it renders empty after a "
++                "placeholder newline.",
++                first_seg.pos_marker.working_line_no,
++            )
++            lines.remove(line)
++
++
++def _is_empty_templated_line(line: _IndentLine, elements: ReflowSequenceType) -> bool:
++    """Is this line made up only of empty rendered template elements?
++
++    This covers the case where an inline templated expression renders
++    nothing on a line which is started by a newline consumed from a
++    placeholder in the source. For example, the final iteration of a loop
++    which renders an empty string as the separator, e.g.
++    `{{- "," if not loop.last }}`.
++
++    The newline (and its indent) in the source is shared by every iteration
++    of the loop, so if we lint this empty line, its indent requirement
++    conflicts with the other iterations and fixes would oscillate between
++    them. Lines with no real content have no indent of their own to check.
++
++    NOTE: Block tags (e.g. `{% if %}`) are not included, as their lines
++    are still linted for indentation.
++    """
++    start_point = elements[line.indent_points[0].idx]
++    if not any(
++        seg.is_type("placeholder") and "\n" in cast(TemplateSegment, seg).source_str
++        for seg in start_point.segments
++    ):
++        return False
++    block_segments = list(line.iter_block_segments(elements))
++    return bool(block_segments) and all(
++        seg.is_type("placeholder")
++        and cast(TemplateSegment, seg).block_type == "templated"
++        and not seg.raw
++        for seg in block_segments
++    )
+ 
+ 
+ def _revise_skipped_source_lines(
+diff --git a/test/fixtures/rules/std_rule_cases/LT02-indent.yml b/test/fixtures/rules/std_rule_cases/LT02-indent.yml
+index 3a15f8a..15ecf12 100644
+--- a/test/fixtures/rules/std_rule_cases/LT02-indent.yml
++++ b/test/fixtures/rules/std_rule_cases/LT02-indent.yml
+@@ -2906,3 +2906,21 @@ test_pass_issue_7543_indentation:
+       indented_using_on: true
+       template_blocks_indent: true
+       implicit_indents: require
++
++test_pass_templated_loop_separator_final_iteration:
++  # The final loop iteration renders an empty separator. The newline
++  # before it is shared by every iteration, so it must not flip-flop.
++  pass_str: |
++    SELECT
++    {%- for x in ['a', 'b'] %}
++            (
++                SELECT 1
++            )
++                AS {{ x }}
++            {{- "," if not loop.last }}
++    {%- endfor %}
++    FROM t
++  configs:
++    core:
++      templater: jinja
++      dialect: bigquery

@@ -1,0 +1,579 @@
+diff --git a/docs/en/reference/platforms/macOS/index.md b/docs/en/reference/platforms/macOS/index.md
+index 4977310..21bb260 100644
+--- a/docs/en/reference/platforms/macOS/index.md
++++ b/docs/en/reference/platforms/macOS/index.md
+@@ -107,6 +107,12 @@ Apple's notarization server can take a long time to respond - in some cases, hou
+ 
+ In general, you won't need to use the `--resume` option. When an interruption occurs, rerunning the same `briefcase package` command will automatically resume the notarization process.
+ 
++### `--no-wait`
++
++By default, `briefcase package` will wait for Apple to finish notarizing the app, which can take a long time. If you're running packaging in a CI environment, you may not want to tie up a runner while waiting. The `--no-wait` option submits the app for notarization and then exits, without waiting for Apple's response.
++
++When `--no-wait` is used, rerunning the same `briefcase package` command (with or without `--no-wait`) once Apple has finished notarizing the app will finalize the notarization and produce the distribution artefact. If Apple has not yet completed notarization, the command will report that notarization is incomplete and exit with an error; rerun it later to try again.
++
+ ## Application configuration
+ 
+ The following options can be added to the `tool.briefcase.app.<appname>.macOS` section of your `pyproject.toml` file.
+diff --git a/src/briefcase/platforms/macOS/__init__.py b/src/briefcase/platforms/macOS/__init__.py
+index 3ac5a78..82acc2d 100644
+--- a/src/briefcase/platforms/macOS/__init__.py
++++ b/src/briefcase/platforms/macOS/__init__.py
+@@ -53,6 +53,8 @@ ADHOC_IDENTITY_NAME = (
+     "Ad-hoc identity. The resulting package will run but cannot be re-distributed."
+ )
+ 
++NOT_COMPLETE_MESSAGE = "Apple has not completed notarising the app; try again later"
++
+ 
+ class SigningIdentity:
+     def __init__(self, id="-", name=None):
+@@ -1000,6 +1002,15 @@ class macOSPackageMixin(macOSSigningMixin):
+             const=False,
+             help="Disable notarization for the app",
+         )
++        parser.add_argument(
++            "--no-wait",
++            dest="wait",
++            help=(
++                "Submit the app for notarization (or check the status of a previous "
++                "submission), without waiting for Apple to complete notarization"
++            ),
++            action="store_false",
++        )
+         parser.add_argument(
+             "--resume",
+             dest="submission_id",
+@@ -1105,14 +1116,19 @@ class macOSPackageMixin(macOSSigningMixin):
+         app: FinalizedAppConfig,
+         identity: SigningIdentity,
+         installer_identity: SigningIdentity | None = None,
++        wait: bool = True,
+     ):
+-        """Submit a file for notarization, and wait for that notarization to be
+-        completed.
++        """Submit a file for notarization, and (optionally) wait for that notarization
++        to be completed.
+ 
+         :param app: The app to notarize.
+         :param identity: The code signing used to notarize the app.
+         :param installer_identity: The signing identity to use when signing the
+             installer. Optional unless the packaging format is ``pkg``.
++        :param wait: Should Briefcase wait for Apple to complete notarization? If
++            ``False``, the notarization is submitted and a notarization request marker
++            is written, but the notarization is not finalized; rerunning the packaging
++            command will finalize it.
+         """
+         # Determine the arguments that would be needed to reproduce this notarization
+         if installer_identity:
+@@ -1130,6 +1146,18 @@ class macOSPackageMixin(macOSSigningMixin):
+             installer_identity=installer_identity,
+         )
+ 
++        if not wait:
++            self.console.info("""
++The notarization request has been submitted to Apple, but has not been
++finalized.
++
++To finalize notarization, rerun the same briefcase package command once
++Apple has approved the notarization request. This can take some time -
++in some cases, hours.
++
++""")
++            return
++
+         self.console.warning("""
+ Briefcase will now wait for Apple to approve the notarization request.
+ This can take some time - in some cases, hours.
+@@ -1310,6 +1338,7 @@ password:
+         app: FinalizedAppConfig,
+         identity: SigningIdentity,
+         submission_id: str,
++        wait: bool = True,
+     ):
+         """Finalize a notarization task.
+ 
+@@ -1319,9 +1348,17 @@ password:
+         :param app: The app to notarize.
+         :param identity: The code signing identity to use.
+         :param submission_id: The submission ID of the notarization task to finalize.
++        :param wait: Should Briefcase keep polling until Apple completes notarization?
++            If ``False``, the status is checked exactly once, and a
++            ``BriefcaseCommandError`` is raised if notarization has not completed.
+         """
+         try:
+-            with self.console.wait_bar("Waiting for notarization acceptance..."):
++            wait_message = (
++                "Waiting for notarization acceptance..."
++                if wait
++                else "Checking notarization status..."
++            )
++            with self.console.wait_bar(wait_message):
+                 accepted = False
+                 while not accepted:
+                     try:
+@@ -1354,6 +1391,8 @@ password:
+                                     for issue in response.get("issues", [])
+                                 )
+                             )
++                        elif not wait:
++                            raise BriefcaseCommandError(NOT_COMPLETE_MESSAGE)
+                         else:
+                             raise BriefcaseCommandError(
+                                 f"Unexpected notarization status: {response['status']}"
+@@ -1363,7 +1402,12 @@ password:
+                             # Error code 69 (nice) indicates the server can't give a log
+                             # response for the provided submission ID. We've already
+                             # validated that it's a valid submission ID, so that means
+-                            # notarization isn't complete yet. Try again in 10 seconds.
++                            # notarization isn't complete yet. Try again in 10 seconds,
++                            # unless we're only checking the status once.
++                            if not wait:
++                                raise BriefcaseCommandError(
++                                    NOT_COMPLETE_MESSAGE
++                                ) from e
+                             time.sleep(10)
+                         else:
+                             self.tools.subprocess.output_error(e)
+@@ -1408,6 +1452,7 @@ password:
+         sign_installer=True,
+         installer_identity=None,
+         submission_id=None,
++        wait=True,
+         **kwargs,
+     ):
+         """Package an app bundle.
+@@ -1427,6 +1472,9 @@ password:
+         :param installer_identity: The signing identity to use when signing the
+             installer. Ignored unless the packaging format is ``pkg``.
+         :param submission_id: The submission ID of the notarization task to resume.
++        :param wait: Should Briefcase wait for Apple to complete notarization? If
++            ``False``, notarization is submitted (or checked, when resuming) once, and
++            the distribution artefact is only finalized when notarization completes.
+         """
+         # Confirm the project isn't currently on an iCloud synced drive.
+         self.verify_not_on_icloud(app)
+@@ -1503,6 +1551,7 @@ password:
+                 app,
+                 identity=notarization_identity,
+                 submission_id=submission_id,
++                wait=wait,
+             )
+             return
+ 
+@@ -1547,6 +1596,7 @@ password:
+                 app,
+                 notarize_app=notarize_app,
+                 identity=identity,
++                wait=wait,
+             )
+ 
+         elif app.packaging_format == "pkg":
+@@ -1566,6 +1616,7 @@ password:
+                 notarize_app=notarize_app,
+                 identity=identity,
+                 installer_identity=installer_identity,
++                wait=wait,
+             )
+ 
+         else:  # Default packaging format is DMG
+@@ -1573,6 +1624,7 @@ password:
+                 app,
+                 notarize_app=notarize_app,
+                 identity=identity,
++                wait=wait,
+             )
+ 
+     def package_zip(
+@@ -1580,6 +1632,7 @@ password:
+         app: FinalizedAppConfig,
+         notarize_app: bool,
+         identity: SigningIdentity,
++        wait: bool = True,
+     ):
+         """Package an .app bundle in a zip file.
+ 
+@@ -1593,7 +1646,7 @@ password:
+                 f"Notarizing app using team ID {identity.team_id}...",
+                 prefix=app.app_name,
+             )
+-            self.notarize(app, identity=identity)
++            self.notarize(app, identity=identity, wait=wait)
+         else:
+             self.finalize_package_zip(app)
+ 
+@@ -1611,6 +1664,7 @@ password:
+         notarize_app: bool,
+         identity: SigningIdentity,
+         installer_identity: SigningIdentity | None,
++        wait: bool = True,
+     ):
+         """Package the app as an installer."""
+         dist_path: Path = self.distribution_path(app)
+@@ -1728,6 +1782,7 @@ password:
+                 app,
+                 identity=identity,
+                 installer_identity=installer_identity,
++                wait=wait,
+             )
+ 
+     def package_dmg(
+@@ -1735,6 +1790,7 @@ password:
+         app: FinalizedAppConfig,
+         notarize_app: bool,
+         identity: SigningIdentity,
++        wait: bool = True,
+     ):
+         """Package an app as a DMG installer."""
+         dist_path: Path = self.distribution_path(app)
+@@ -1804,4 +1860,4 @@ password:
+                 f"Notarizing DMG with team ID {identity.team_id}...",
+                 prefix=app.app_name,
+             )
+-            self.notarize(app, identity=identity)
++            self.notarize(app, identity=identity, wait=wait)
+diff --git a/tests/platforms/macOS/app/package/test_notarize.py b/tests/platforms/macOS/app/package/test_notarize.py
+index 38f9136..d6d2f35 100644
+--- a/tests/platforms/macOS/app/package/test_notarize.py
++++ b/tests/platforms/macOS/app/package/test_notarize.py
+@@ -8,8 +8,11 @@ import pytest
+ 
+ from briefcase.exceptions import BriefcaseCommandError, NotarizationInterrupted
+ from briefcase.integrations.subprocess import Subprocess, json_parser
++from briefcase.platforms.macOS import NOT_COMPLETE_MESSAGE
+ from briefcase.platforms.macOS.app import macOSAppPackageCommand
+ 
++from .....utils import create_file
++
+ 
+ @pytest.fixture
+ def package_command(dummy_console, tmp_path):
+@@ -1308,3 +1311,200 @@ def test_interrupt_notarization(
+ 
+     # Notarization was interrupted, so the marker is retained so it can be resumed.
+     assert package_command.notarization_request_path(first_app_dmg).exists()
++
++
++def test_notarize_no_wait_dmg(
++    package_command,
++    first_app_dmg,
++    sekrit_identity,
++    tmp_path,
++    capsys,
++):
++    """When not waiting, a DMG is submitted for notarization, but not finalized."""
++    submission_id = str(uuid.uuid4())
++    package_command.tools.subprocess.parse_output.side_effect = [
++        # notarytool submit
++        {"id": submission_id},
++    ]
++
++    package_command.notarize(first_app_dmg, identity=sekrit_identity, wait=False)
++
++    # The submission was made, and no status checks were performed.
++    assert package_command.tools.subprocess.parse_output.mock_calls == [
++        mock.call(
++            json_parser,
++            [
++                "xcrun",
++                "notarytool",
++                "submit",
++                tmp_path / "base_path/dist/First App-0.0.1.dmg",
++                "--keychain-profile",
++                "briefcase-macOS-DEADBEEF",
++                "--output-format",
++                "json",
++            ],
++            quiet=1,
++        ),
++    ]
++
++    # The notarization wasn't stapled.
++    package_command.tools.subprocess.run.assert_not_called()
++
++    # The notarization request marker was written, so the request can be finalized
++    # later, and the user has been told how to do that.
++    marker = package_command.read_notarization_request(first_app_dmg)
++    assert marker["submission_id"] == submission_id
++    assert "has been submitted to Apple" in capsys.readouterr().out
++
++
++def test_notarize_no_wait_zip(
++    package_command,
++    first_app_zip,
++    sekrit_identity,
++    tmp_path,
++):
++    """When not waiting, a zip is submitted for notarization, but the distribution
++    artefact isn't built until notarization is finalized."""
++    package_command.ditto_archive = MagicMock()
++    submission_id = str(uuid.uuid4())
++    package_command.tools.subprocess.parse_output.side_effect = [
++        # notarytool submit
++        {"id": submission_id},
++    ]
++
++    package_command.notarize(first_app_zip, identity=sekrit_identity, wait=False)
++
++    # Only the archive for submission was created; the distribution archive wasn't.
++    package_command.ditto_archive.assert_called_once_with(
++        tmp_path / "base_path/build/first-app/macos/app/First App.app",
++        tmp_path / "base_path/build/first-app/macos/app/First App.app.zip",
++    )
++    package_command.tools.subprocess.run.assert_not_called()
++    assert package_command.notarization_request_path(first_app_zip).exists()
++
++
++def test_finalize_no_wait_not_complete(
++    package_command,
++    first_app_dmg,
++    sekrit_identity,
++    sleep_zero,
++):
++    """When not waiting, a single status check is made; if notarization hasn't
++    completed, an error is raised rather than polling."""
++    package_command.tools.subprocess.parse_output.side_effect = [
++        subprocess.CalledProcessError(
++            returncode=69,
++            cmd=["xcrun", "notarytool", "log"],
++        ),
++    ]
++
++    with pytest.raises(BriefcaseCommandError, match=NOT_COMPLETE_MESSAGE):
++        package_command.finalize_notarization(
++            first_app_dmg,
++            identity=sekrit_identity,
++            submission_id="cafe-beef-1234",
++            wait=False,
++        )
++
++    # Only one status check was made.
++    assert package_command.tools.subprocess.parse_output.call_count == 1
++    package_command.tools.subprocess.run.assert_not_called()
++
++
++def test_finalize_no_wait_status_not_canonical(
++    package_command,
++    first_app_dmg,
++    sekrit_identity,
++    sleep_zero,
++):
++    """When not waiting, a status other than Accepted or Invalid raises an error that
++    notarization hasn't completed."""
++    package_command.tools.subprocess.parse_output.side_effect = [
++        {"status": "In Progress"},
++    ]
++
++    with pytest.raises(BriefcaseCommandError, match=NOT_COMPLETE_MESSAGE):
++        package_command.finalize_notarization(
++            first_app_dmg,
++            identity=sekrit_identity,
++            submission_id="cafe-beef-1234",
++            wait=False,
++        )
++
++    assert package_command.tools.subprocess.parse_output.call_count == 1
++    package_command.tools.subprocess.run.assert_not_called()
++
++
++def test_finalize_no_wait_accepted(
++    package_command,
++    first_app_dmg,
++    sekrit_identity,
++    tmp_path,
++):
++    """When not waiting, an accepted notarization is stapled."""
++    package_command.tools.subprocess.parse_output.side_effect = [
++        {"status": "Accepted"},
++    ]
++
++    package_command.finalize_notarization(
++        first_app_dmg,
++        identity=sekrit_identity,
++        submission_id="cafe-beef-1234",
++        wait=False,
++    )
++
++    package_command.tools.subprocess.run.assert_called_once_with(
++        [
++            "xcrun",
++            "stapler",
++            "staple",
++            tmp_path / "base_path/dist/First App-0.0.1.dmg",
++        ],
++        check=True,
++    )
++
++
++def test_resume_no_wait_not_complete(
++    package_command,
++    first_app_with_binaries,
++    sekrit_identity,
++    tmp_path,
++):
++    """A resumed notarization with wait=False makes one status check, and raises an
++    error if notarization hasn't completed."""
++    # Create a pre-existing distribution artefact
++    create_file(tmp_path / "base_path/dist/First App-0.0.1.dmg", "distribution file")
++
++    package_command.select_identity = MagicMock(return_value=sekrit_identity)
++    package_command.verify_not_on_icloud = MagicMock()
++    submission_id = str(uuid.uuid4())
++    package_command.tools.subprocess.parse_output.side_effect = [
++        # notarytool history returns list with the app's submission ID
++        {
++            "history": [
++                {
++                    "id": submission_id,
++                    "name": "First App-0.0.1.dmg",
++                    "status": "In Progress",
++                },
++            ]
++        },
++        # notarytool log; notarization is still pending.
++        subprocess.CalledProcessError(
++            returncode=69,
++            cmd=["xcrun", "notarytool", "log"],
++        ),
++    ]
++
++    with pytest.raises(BriefcaseCommandError, match=NOT_COMPLETE_MESSAGE):
++        package_command._package_app(
++            first_app_with_binaries,
++            update=False,
++            packaging_format="dmg",
++            identity=sekrit_identity.id,
++            submission_id=submission_id,
++            wait=False,
++        )
++
++    assert package_command.tools.subprocess.parse_output.call_count == 2
++    package_command.tools.subprocess.run.assert_not_called()
+diff --git a/tests/platforms/macOS/app/package/test_package.py b/tests/platforms/macOS/app/package/test_package.py
+index 4ace779..9981b0c 100644
+--- a/tests/platforms/macOS/app/package/test_package.py
++++ b/tests/platforms/macOS/app/package/test_package.py
+@@ -72,6 +72,25 @@ def test_no_notarize_option(package_command):
+         "packaging_format": None,
+         "submission_id": None,
+         "update": False,
++        "wait": True,
++    }
++    assert overrides == {}
++
++
++def test_no_wait_option(package_command):
++    """The --no-wait option can be parsed."""
++    options, overrides = package_command.parse_options(["--no-wait"])
++
++    assert options == {
++        "adhoc_sign": False,
++        "identity": None,
++        "notarize_app": None,
++        "installer_identity": None,
++        "sign_installer": True,
++        "packaging_format": None,
++        "submission_id": None,
++        "update": False,
++        "wait": False,
+     }
+     assert overrides == {}
+ 
+@@ -91,6 +110,7 @@ def test_installer_identity_option(package_command):
+         "packaging_format": None,
+         "submission_id": None,
+         "update": False,
++        "wait": True,
+     }
+     assert overrides == {}
+ 
+@@ -108,6 +128,7 @@ def test_no_sign_installer(package_command):
+         "packaging_format": None,
+         "submission_id": None,
+         "update": False,
++        "wait": True,
+     }
+     assert overrides == {}
+ 
+@@ -125,6 +146,7 @@ def test_resume(package_command):
+         "packaging_format": None,
+         "submission_id": "cafe-beef-1234",
+         "update": False,
++        "wait": True,
+     }
+     assert overrides == {}
+ 
+@@ -227,6 +249,7 @@ def test_package_app(
+     package_command.notarize.assert_called_once_with(
+         first_app_with_binaries,
+         identity=sekrit_identity,
++        wait=True,
+     )
+ 
+     # The app doesn't specify an app icon or installer icon, so there's no
+diff --git a/tests/platforms/macOS/app/package/test_package_dmg.py b/tests/platforms/macOS/app/package/test_package_dmg.py
+index 601a4f4..e51c391 100644
+--- a/tests/platforms/macOS/app/package/test_package_dmg.py
++++ b/tests/platforms/macOS/app/package/test_package_dmg.py
+@@ -352,6 +352,7 @@ def test_dmg_external_app(
+     package_command.notarize.assert_called_once_with(
+         external_first_app,
+         identity=sekrit_identity,
++        wait=True,
+     )
+ 
+     # The app doesn't specify an app icon or installer icon, so there's no
+diff --git a/tests/platforms/macOS/app/package/test_package_pkg.py b/tests/platforms/macOS/app/package/test_package_pkg.py
+index 4b6d681..14a3233 100644
+--- a/tests/platforms/macOS/app/package/test_package_pkg.py
++++ b/tests/platforms/macOS/app/package/test_package_pkg.py
+@@ -122,6 +122,7 @@ def test_gui_app(
+         first_app_with_binaries,
+         identity=sekrit_identity,
+         installer_identity=sekrit_installer_identity,
++        wait=True,
+     )
+ 
+ 
+@@ -321,6 +322,7 @@ def test_console_app(
+         first_app_with_binaries,
+         identity=sekrit_identity,
+         installer_identity=sekrit_installer_identity,
++        wait=True,
+     )
+ 
+ 
+@@ -520,6 +522,7 @@ def test_no_license(
+         first_app_with_binaries,
+         identity=sekrit_identity,
+         installer_identity=sekrit_installer_identity,
++        wait=True,
+     )
+ 
+ 
+@@ -740,4 +743,5 @@ def test_external_app(
+         external_first_app,
+         identity=sekrit_identity,
+         installer_identity=sekrit_installer_identity,
++        wait=True,
+     )
+diff --git a/tests/platforms/macOS/app/package/test_package_zip.py b/tests/platforms/macOS/app/package/test_package_zip.py
+index 22efc0b..66874d2 100644
+--- a/tests/platforms/macOS/app/package/test_package_zip.py
++++ b/tests/platforms/macOS/app/package/test_package_zip.py
+@@ -29,6 +29,7 @@ def test_package_zip(
+     package_command.notarize.assert_called_once_with(
+         first_app_with_binaries,
+         identity=sekrit_identity,
++        wait=True,
+     )
+ 
+     # No dmg was built.
+@@ -118,6 +119,7 @@ def test_external_app(
+     package_command.notarize.assert_called_once_with(
+         external_first_app,
+         identity=sekrit_identity,
++        wait=True,
+     )
+ 
+     # No dmg was built.

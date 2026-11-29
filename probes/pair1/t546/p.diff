@@ -1,0 +1,48 @@
+diff --git a/sqlglot/parser.py b/sqlglot/parser.py
+index ec98ea5..99218c0 100644
+--- a/sqlglot/parser.py
++++ b/sqlglot/parser.py
+@@ -5559,6 +5559,18 @@ class Parser:
+ 
+         return result
+ 
++    def _can_parse_window_clause(self) -> bool:
++        if not self._match(TokenType.WINDOW, advance=False):
++            return False
++
++        index = self._index
++        self._advance()
++        result = bool(
++            self._parse_id_var(any_token=False) and self._match(TokenType.ALIAS, advance=False)
++        )
++        self._retreat(index)
++        return result
++
+     def _parse_limit_by(self) -> list[exp.Expr] | None:
+         return self._parse_csv(self._parse_bitwise) if self._match_text_seq("BY") else None
+ 
+@@ -8309,7 +8321,7 @@ class Parser:
+         # In some dialects, LIMIT and OFFSET can act as both identifiers and keywords (clauses)
+         # so this section tries to parse the clause version and if it fails, it treats the token
+         # as an identifier (alias)
+-        if self._can_parse_limit_or_offset():
++        if self._can_parse_limit_or_offset() or self._can_parse_window_clause():
+             return this
+ 
+         any_token = self._match(TokenType.ALIAS)
+diff --git a/tests/dialects/test_sqlite.py b/tests/dialects/test_sqlite.py
+index 3c09024..d2b3f69 100644
+--- a/tests/dialects/test_sqlite.py
++++ b/tests/dialects/test_sqlite.py
+@@ -199,6 +199,11 @@ class TestSQLite(Validator):
+         )
+         self.validate_identity("SELECT SQLITE_VERSION()")
+ 
++    def test_window_clause_without_from(self):
++        self.validate_identity("SELECT 1 WINDOW a AS (PARTITION BY fake_column)")
++        self.validate_identity("SELECT 1 AS window FROM t WINDOW w AS (ORDER BY x)")
++        self.validate_identity("SELECT a AS window FROM t")
++
+     def test_strftime(self):
+         self.validate_identity("SELECT STRFTIME('%Y/%m/%d', 'now')")
+         self.validate_identity("SELECT STRFTIME('%Y-%m-%d', '2016-10-16', 'start of month')")

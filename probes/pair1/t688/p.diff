@@ -1,0 +1,32 @@
+diff --git a/src/tox/config/loader/ini/factor.py b/src/tox/config/loader/ini/factor.py
+index 1952869..8f4cfc5 100644
+--- a/src/tox/config/loader/ini/factor.py
++++ b/src/tox/config/loader/ini/factor.py
+@@ -16,17 +16,24 @@ LATEST_PYTHON_MINOR_MAX: int = 14
+ 
+ 
+ def filter_for_env(value: str, name: str | None) -> str:
+-    current = (
++    parsed = list(expand_factors(value))
++    env_factors = (
+         set(chain.from_iterable([(i for i, _ in a) for a in find_factor_groups(name)])) if name is not None else set()
+     )
++    current = set(env_factors)
+     current.add(sys.platform)
++    # the host machine (e.g. arm64) is only a fallback: when the environment name already selects one of the factors
++    # the value distinguishes on (e.g. x86_64 in ``py39-x86_64``), the host machine must not select another line too
++    value_factors = {
++        factor for factors, _ in parsed if factors is not None for group in factors for factor, _ in group
++    }
+     parts = sysconfig.get_platform().rsplit("-", 1)
+-    if len(parts) > 1:
++    if len(parts) > 1 and not (env_factors & value_factors):
+         current.add(parts[-1])
+     overall: list[str] = []
+     active_continuation = False
+     pending_skip = False
+-    for factors, content in expand_factors(value):
++    for factors, content in parsed:
+         if factors is None:
+             if pending_skip and not active_continuation and not content.endswith("\\"):
+                 pending_skip = False

@@ -1,0 +1,41 @@
+diff --git a/smart_open/azure.py b/smart_open/azure.py
+index e90db6c..38fa0a8 100644
+--- a/smart_open/azure.py
++++ b/smart_open/azure.py
+@@ -284,6 +284,16 @@ class Reader(io.BufferedIOBase):
+             new_position = self._position + offset
+         else:
+             new_position = self._size + offset
++
++        #
++        # Forward seek within the already-buffered data: skip the bytes
++        # from the buffer instead of downloading again.
++        #
++        if self._position < new_position <= self._position + len(self._current_part):
++            self._read_from_buffer(new_position - self._position)
++            logger.debug('current_pos: %r', self._position)
++            return self._position
++
+         self._position = new_position
+         self._raw_reader.seek(new_position)
+         logger.debug('current_pos: %r', self._position)
+diff --git a/smart_open/http.py b/smart_open/http.py
+index f512739..b72d237 100644
+--- a/smart_open/http.py
++++ b/smart_open/http.py
+@@ -264,6 +264,15 @@ class SeekableBufferedInputBase(BufferedInputBase):
+         if self._current_pos == new_pos:
+             return self._current_pos
+ 
++        #
++        # Forward seek within the already-downloaded data: skip the bytes
++        # from the read buffer instead of issuing a new HTTP request.
++        #
++        if self._current_pos < new_pos <= self._current_pos + len(self._read_buffer):
++            self._read_buffer.read(new_pos - self._current_pos)
++            self._current_pos = new_pos
++            return self._current_pos
++
+         logger.debug("http seeking from current_pos: %d to new_pos: %d", self._current_pos, new_pos)
+ 
+         self._current_pos = new_pos

@@ -1,0 +1,57 @@
+diff --git a/sqlglot/parser.py b/sqlglot/parser.py
+index 2a87abc..c4ae821 100644
+--- a/sqlglot/parser.py
++++ b/sqlglot/parser.py
+@@ -5856,15 +5856,23 @@ class Parser:
+         return this
+ 
+     def _parse_range(self, this: exp.Expr | None = None) -> exp.Expr | None:
++        chained = this is not None
+         this = this or self._parse_bitwise()
+         negate = self._match(TokenType.NOT)
++        ranged = False
+ 
+         if self._match_set(self.RANGE_PARSERS):
++            # A negated range expression on the left of another range operator needs
++            # grouping, e.g. SQLite's `x NOT IN (1) IN (2)` is `(NOT x IN (1)) IN (2)`
++            if chained and isinstance(this, exp.Not):
++                this = exp.paren(this, copy=False)
++
+             expression = self.RANGE_PARSERS[self._prev.token_type](self, this)
+             if not expression:
+                 return this
+ 
+             this = expression
++            ranged = True
+         elif self._match(TokenType.ISNULL) or (negate and self._match(TokenType.NULL)):
+             this = self.expression(exp.Is(this=this, expression=exp.Null()))
+ 
+@@ -5877,6 +5885,9 @@ class Parser:
+         if negate:
+             this = self._negate_range(this)
+ 
++        if ranged:
++            return self._parse_range(this)
++
+         if self._match(TokenType.IS):
+             this = self._parse_is(this)
+ 
+diff --git a/tests/dialects/test_sqlite.py b/tests/dialects/test_sqlite.py
+index 76ac1c7..9728172 100644
+--- a/tests/dialects/test_sqlite.py
++++ b/tests/dialects/test_sqlite.py
+@@ -7,6 +7,14 @@ from sqlglot.helper import logger as helper_logger
+ class TestSQLite(Validator):
+     dialect = "sqlite"
+ 
++    def test_sqlite_chained_range_operators(self):
++        self.validate_identity("SELECT 1 IN (0) IN (1)")
++        self.validate_identity("SELECT (NOT 1 IN (0)) IN (1)")
++        self.validate_all(
++            "SELECT 1 NOT IN (0) IN (1)",
++            write={"sqlite": "SELECT (NOT 1 IN (0)) IN (1)"},
++        )
++
+     def test_sqlite(self):
+         self.validate_identity("WITH xyz(x) AS (SELECT 1) SELECT x FROM xyz")
+         self.validate_identity("SELECT * FROM t AS t INDEXED BY s.i")

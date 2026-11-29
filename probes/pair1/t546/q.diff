@@ -1,0 +1,13 @@
+diff --git a/sqlglot/parser.py b/sqlglot/parser.py
+index ec98ea5..a640d7b 100644
+--- a/sqlglot/parser.py
++++ b/sqlglot/parser.py
+@@ -781,7 +781,7 @@ class Parser:
+         TokenType.WINDOW,
+     }
+ 
+-    ALIAS_TOKENS: t.ClassVar = ID_VAR_TOKENS
++    ALIAS_TOKENS: t.ClassVar = ID_VAR_TOKENS - {TokenType.WINDOW}
+ 
+     COLON_PLACEHOLDER_TOKENS: t.ClassVar = ID_VAR_TOKENS
+ 

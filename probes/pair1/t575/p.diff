@@ -1,0 +1,39 @@
+diff --git a/isort/core.py b/isort/core.py
+index 46bd77f..c306063 100644
+--- a/isort/core.py
++++ b/isort/core.py
+@@ -328,6 +328,11 @@ def process(
+                     if (
+                         import_statement.lstrip().startswith("from")
+                         and "import" not in import_statement
++                    ) or (
++                        # A skipped import must stay where it is: when it follows other imports
++                        # it ends the current import section, like ``# isort: split`` does.
++                        import_section
++                        and ("isort:skip" in import_statement or "isort: skip" in import_statement)
+                     ):
+                         line = import_statement
+                         not_imports = True
+diff --git a/tests/unit/test_regressions.py b/tests/unit/test_regressions.py
+index 52b2df0..a55819d 100644
+--- a/tests/unit/test_regressions.py
++++ b/tests/unit/test_regressions.py
+@@ -2260,3 +2260,18 @@ def test_noqa_added_to_long_combined_straight_imports_with_bare_comment_issue_20
+         to_sort, multi_line_output=7, combine_straight_imports=True, line_length=40
+     )
+     assert first_pass == ("import a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p  #  # NOQA\n")
++
++
++def test_isort_skip_kept_in_place_after_future_import_issue_skip_future():
++    """Ensure an ``isort: skip`` import stays in place when a __future__ import precedes it."""
++    assert isort.code(
++        "from __future__ import annotations\n\n"
++        "from foo import bar  # isort: skip\n"
++        "from bar import baz\n\n"
++        "baz + bar\n"
++    ) == (
++        "from __future__ import annotations\n\n"
++        "from foo import bar  # isort: skip\n"
++        "from bar import baz\n\n"
++        "baz + bar\n"
++    )

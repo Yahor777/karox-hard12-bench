@@ -1,0 +1,41 @@
+diff --git a/virtualizarr/accessor.py b/virtualizarr/accessor.py
+index 5a63e73..0c9274b 100644
+--- a/virtualizarr/accessor.py
++++ b/virtualizarr/accessor.py
+@@ -12,9 +12,11 @@ from typing import (
+     overload,
+ )
+ 
++import numpy as np
+ import xarray as xr
+ 
+ from virtualizarr.manifests import ManifestArray
++from virtualizarr.manifests.manifest import MISSING_CHUNK_PATH
+ from virtualizarr.types.kerchunk import KerchunkStoreRefs
+ from virtualizarr.writers.kerchunk import dataset_to_kerchunk_refs
+ 
+@@ -285,6 +287,24 @@ class _VirtualiZarrDatasetAccessor:
+             for var in self.ds.variables.values()
+         )
+ 
++    @property
++    def nrefs(self) -> int:
++        """
++        Total number of virtual chunk references in this dataset.
++
++        Counts every chunk in every ManifestArray that is not a missing chunk. Chunks
++        stored inline (in memory) are counted, since they are still chunk entries in the
++        manifest. Non-virtual (loadable) variables are ignored.
++
++        Useful for estimating how many references will be written before serializing
++        to Icechunk or Kerchunk.
++        """
++        return sum(
++            int(np.count_nonzero(var.data.manifest._paths != MISSING_CHUNK_PATH))
++            for var in self.ds.variables.values()
++            if isinstance(var.data, ManifestArray)
++        )
++
+ 
+ @xr.register_dataset_accessor("vz")
+ class VirtualiZarrDatasetAccessor(_VirtualiZarrDatasetAccessor):

@@ -94,6 +94,7 @@ jobs:
           DAHL_API_KEY_39: ${{ secrets.DAHL_API_KEY_39 }}
           DAHL_API_KEY_40: ${{ secrets.DAHL_API_KEY_40 }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CASES: ${{ inputs.spec_probe }}
           SAMPLES: ${{ inputs.samples }}
           WHEEL: ${{ inputs.probe_wheel }}

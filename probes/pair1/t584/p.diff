@@ -1,0 +1,18 @@
+diff --git a/conan/internal/graph/installer.py b/conan/internal/graph/installer.py
+index f46d1ec..010f0bd 100644
+--- a/conan/internal/graph/installer.py
++++ b/conan/internal/graph/installer.py
+@@ -439,6 +439,13 @@ class BinaryInstaller:
+                     # convert directory entries to be relative to the declared folders.build
+                     build_cppinfo = conanfile.cpp.build
+                     build_cppinfo.set_relative_base_folder(conanfile.build_folder)
++                    # the single-file locations are not handled by set_relative_base_folder
++                    for info in [build_cppinfo, *build_cppinfo.components.values()]:
++                        for attr in ("location", "link_location"):
++                            value = getattr(info, attr)
++                            if value is not None:
++                                setattr(info, attr,
++                                        os.path.join(conanfile.build_folder, value))
+                     conanfile.layouts.build.set_relative_base_folder(conanfile.build_folder)
+ 
+                     # convert directory entries to be relative to the declared folders.source

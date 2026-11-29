@@ -1,0 +1,54 @@
+diff --git a/conan/internal/model/cpp_info.py b/conan/internal/model/cpp_info.py
+index 40b53f5..a7aff7a 100644
+--- a/conan/internal/model/cpp_info.py
++++ b/conan/internal/model/cpp_info.py
+@@ -16,6 +16,7 @@ _FIELD_VAR_NAMES = ["_system_libs", "_package_framework", "_frameworks", "_libs"
+                     "_cflags", "_cxxflags", "_sharedlinkflags", "_exelinkflags", "_sources"]
+ _ALL_NAMES = _DIRS_VAR_NAMES + _FIELD_VAR_NAMES
+ _SINGLE_VALUE_VARS = "_type", "_exe", "_location", "_link_location", "_languages"
++_LOCATION_VAR_NAMES = ["_location", "_link_location"]
+ 
+ 
+ class MockInfoProperty:
+@@ -506,6 +507,11 @@ class _Component:
+             origin = getattr(self, varname)
+             if origin is not None:
+                 origin[:] = [os.path.join(folder, el) for el in origin]
++        # Artifact locations are also relative to the folder (e.g. build folder in editables)
++        for varname in _LOCATION_VAR_NAMES:
++            origin = getattr(self, varname)
++            if origin is not None:
++                setattr(self, varname, os.path.join(folder, origin))
+         properties = self._properties
+         if properties is not None:
+             modules = properties.get("cmake_build_modules")  # Only this prop at this moment
+@@ -525,6 +531,10 @@ class _Component:
+             origin = getattr(self, varname)
+             if origin is not None:
+                 origin[:] = [relocate(f) for f in origin]
++        for varname in _LOCATION_VAR_NAMES:
++            origin = getattr(self, varname)
++            if origin is not None:
++                setattr(self, varname, relocate(origin))
+         properties = self._properties
+         if properties is not None:
+             modules = properties.get("cmake_build_modules")  # Only this prop at this moment
+diff --git a/test/unittests/model/build_info/test_deduce_locations.py b/test/unittests/model/build_info/test_deduce_locations.py
+index c8b1bba..c4fdef4 100644
+--- a/test/unittests/model/build_info/test_deduce_locations.py
++++ b/test/unittests/model/build_info/test_deduce_locations.py
+@@ -300,3 +300,14 @@ def test_sources(conanfile):
+     result = cppinfo.deduce_full_cpp_info(conanfile)
+     assert result.location is None
+     assert result.type == "header-library"
++
++
++def test_relative_location_rebased_to_folder():
++    # Editable packages: a relative cpp_info.location defined in the build cpp_info must be
++    # relative to the build folder, not left relative (which would resolve to the package folder)
++    folder = temp_folder()
++    cppinfo = CppInfo()
++    cppinfo.exe = "test"
++    cppinfo.location = os.path.join("Release", "test.exe")
++    cppinfo.set_relative_base_folder(folder)
++    assert cppinfo.location == os.path.join(folder, "Release", "test.exe")

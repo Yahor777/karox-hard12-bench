@@ -1,0 +1,147 @@
+diff --git a/serde/de.py b/serde/de.py
+index 56da2da..d73df49 100644
+--- a/serde/de.py
++++ b/serde/de.py
+@@ -464,6 +464,19 @@ class Deserializer(Generic[T], metaclass=abc.ABCMeta):
+         raise NotImplementedError
+ 
+ 
++def _implemented_class_deserializers(
++    class_deserializers: Iterable[ClassDeserializer],
++) -> dict[type[Any], int]:
++    """
++    Map each type handled by the given class deserializers to the index of the deserializer.
++    """
++    implemented_methods: dict[type[Any], int] = {}
++    for n, class_deserializer in enumerate(class_deserializers):
++        for method in class_deserializer.__class__.deserialize.methods:  # type: ignore
++            implemented_methods[get_args(method.signature.types[1])[0]] = n
++    return implemented_methods
++
++
+ def from_obj(
+     c: type[T],
+     o: Any,
+@@ -521,6 +534,11 @@ def from_obj(
+             reuse_instances=reuse_instances,
+             deserialize_numbers=deserialize_numbers,
+         )
++        # Custom class deserializers take precedence, as they do for fields.
++        implemented_methods = _implemented_class_deserializers(GLOBAL_CLASS_DESERIALIZER)
++        if c in implemented_methods:
++            deserializer = GLOBAL_CLASS_DESERIALIZER[implemented_methods[c]]
++            return cast(T, deserializer.deserialize(c, o))
+         if is_dataclass_without_de(c):
+             # Do not automatically implement beartype if dataclass without serde decorator
+             # is passed, because it is surprising for users
+@@ -875,13 +893,10 @@ class Renderer:
+         """
+         Render rvalue
+         """
+-        implemented_methods: dict[type[Any], int] = {}
+         class_deserializers: Iterable[ClassDeserializer] = itertools.chain(
+             GLOBAL_CLASS_DESERIALIZER, [self.class_deserializer] if self.class_deserializer else []
+         )
+-        for n, class_deserializer in enumerate(class_deserializers):
+-            for method in class_deserializer.__class__.deserialize.methods:  # type: ignore
+-                implemented_methods[get_args(method.signature.types[1])[0]] = n
++        implemented_methods = _implemented_class_deserializers(class_deserializers)
+ 
+         custom_deserializer_available = arg.type in implemented_methods
+         if custom_deserializer_available and not arg.deserializer:
+diff --git a/serde/se.py b/serde/se.py
+index c3f5a20..905c937 100644
+--- a/serde/se.py
++++ b/serde/se.py
+@@ -375,6 +375,19 @@ def is_dataclass_without_se(cls: type[Any]) -> bool:
+     return TO_DICT not in scope.funcs
+ 
+ 
++def _implemented_class_serializers(
++    class_serializers: Iterable[ClassSerializer],
++) -> dict[type[Any], int]:
++    """
++    Map each type handled by the given class serializers to the index of the serializer.
++    """
++    implemented_methods: dict[type[Any], int] = {}
++    for n, class_serializer in enumerate(class_serializers):
++        for method in class_serializer.__class__.serialize.methods:  # type: ignore
++            implemented_methods[method.signature.types[1]] = n
++    return implemented_methods
++
++
+ def to_obj(
+     o: Any,
+     named: bool,
+@@ -410,6 +423,11 @@ def to_obj(
+ 
+         if o is None:
+             return None
++        # Custom class serializers take precedence, as they do for fields.
++        implemented_methods = _implemented_class_serializers(GLOBAL_CLASS_SERIALIZER)
++        if type(o) in implemented_methods:
++            serializer = GLOBAL_CLASS_SERIALIZER[implemented_methods[type(o)]]
++            return serializer.serialize(o)
+         if is_dataclass_without_se(o):
+             # Do not automatically implement beartype if dataclass without serde decorator
+             # is passed, because it is surprising for users
+@@ -870,13 +888,10 @@ class Renderer:
+         """
+         Render rvalue
+         """
+-        implemented_methods: dict[type[Any], int] = {}
+         class_serializers: Iterable[ClassSerializer] = itertools.chain(
+             GLOBAL_CLASS_SERIALIZER, [self.class_serializer] if self.class_serializer else []
+         )
+-        for n, class_serializer in enumerate(class_serializers):
+-            for method in class_serializer.__class__.serialize.methods:  # type: ignore
+-                implemented_methods[method.signature.types[1]] = n
++        implemented_methods = _implemented_class_serializers(class_serializers)
+ 
+         custom_serializer_available = arg.type in implemented_methods
+         if custom_serializer_available and not arg.serializer:
+diff --git a/tests/test_custom.py b/tests/test_custom.py
+index 3b44637..28858c1 100644
+--- a/tests/test_custom.py
++++ b/tests/test_custom.py
+@@ -280,3 +280,40 @@ def test_custom_class_serializer_optional() -> None:
+     s = '{"a":"01/01/21","b":"01/01/21","c":null}'
+     assert s == to_json(f)
+     assert f == from_json(Foo, s)
++
++
++def test_global_custom_serializer_top_level() -> None:
++    from serde.core import GLOBAL_CLASS_DESERIALIZER, GLOBAL_CLASS_SERIALIZER
++    from serde import add_serializer, add_deserializer
++    from serde import to_dict, from_dict
++
++    class TopLevelPoint:
++        def __init__(self, a: int, b: int) -> None:
++            self.a = a
++            self.b = b
++
++        def __eq__(self, other: object) -> bool:
++            return isinstance(other, TopLevelPoint) and (self.a, self.b) == (other.a, other.b)
++
++    class PointSerializer(ClassSerializer):
++        @dispatch
++        def serialize(self, value: TopLevelPoint) -> dict[str, Any]:
++            return {"a": value.a, "b": value.b}
++
++    class PointDeserializer(ClassDeserializer):
++        @dispatch
++        def deserialize(self, cls: type[TopLevelPoint], value: dict[str, Any]) -> TopLevelPoint:
++            return TopLevelPoint(value["a"], value["b"])
++
++    serializers_before = len(GLOBAL_CLASS_SERIALIZER)
++    deserializers_before = len(GLOBAL_CLASS_DESERIALIZER)
++    add_serializer(PointSerializer())
++    add_deserializer(PointDeserializer())
++    try:
++        p = TopLevelPoint(1, 2)
++        assert to_dict(p) == {"a": 1, "b": 2}
++        assert to_dict([p]) == [{"a": 1, "b": 2}]
++        assert from_dict(TopLevelPoint, {"a": 1, "b": 2}) == p
++    finally:
++        del GLOBAL_CLASS_SERIALIZER[serializers_before:]
++        del GLOBAL_CLASS_DESERIALIZER[deserializers_before:]

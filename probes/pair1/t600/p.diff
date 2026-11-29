@@ -1,0 +1,66 @@
+diff --git a/moto/transfer/types.py b/moto/transfer/types.py
+index 57f3be2..bfc6ab4 100644
+--- a/moto/transfer/types.py
++++ b/moto/transfer/types.py
+@@ -115,6 +115,16 @@ class ServerState(str, Enum):
+ AS2_TRANSPORTS_TYPE = list[Literal["HTTP"]]
+ 
+ 
++def _remove_unset(value: Any) -> Any:
++    """Recursively drop keys whose value is None or empty, as AWS omits unset optional fields."""
++    if isinstance(value, dict):
++        cleaned = {k: _remove_unset(v) for k, v in value.items()}
++        return {k: v for k, v in cleaned.items() if v is not None and v != {} and v != []}
++    if isinstance(value, list):
++        return [_remove_unset(v) for v in value if v is not None]
++    return value
++
++
+ @dataclass
+ class Server(BaseModel):
+     region_name: str
+@@ -174,7 +184,7 @@ class Server(BaseModel):
+                         on_partial_upload.append(
+                             {"WorkflowId": workflow_id, "ExecutionRole": execution_role}
+                         )
+-        server = {
++        server: dict[str, Any] = {
+             "Certificate": self.certificate,
+             "Domain": self.domain,
+             "EndpointType": self.endpoint_type,
+@@ -228,10 +238,10 @@ class Server(BaseModel):
+                 "OnPartialUpload": on_partial_upload,
+             },
+         }
+-        return server
++        return _remove_unset(server)
+ 
+     def to_short_dict(self) -> dict[str, Any]:
+-        return {
++        server = {
+             "Arn": self.arn,
+             "Domain": self.domain,
+             "EndpointType": self.endpoint_type,
+@@ -241,6 +251,7 @@ class Server(BaseModel):
+             "State": self.state,
+             "UserCount": self.user_count,
+         }
++        return _remove_unset(server)
+ 
+ 
+ @dataclass
+@@ -307,11 +318,12 @@ class Connector(BaseModel):  # type: ignore[misc]
+                     "max_concurrent_connections"
+                 ),
+             }
+-        return connector
++        return _remove_unset(connector)
+ 
+     def to_short_dict(self) -> dict[str, str]:
+-        return {
++        connector: dict[str, str] = {
+             "Arn": self.arn,
+             "ConnectorId": self.connector_id,
+             "Url": self.url,
+         }
++        return _remove_unset(connector)

@@ -1,0 +1,167 @@
+diff --git a/isort/output.py b/isort/output.py
+index bfbaee3..2058a88 100644
+--- a/isort/output.py
++++ b/isort/output.py
+@@ -57,6 +57,9 @@ def sorted_imports(
+     output: list[str] = []
+     seen_headings: set[str] = set()
+     pending_lines_before = False
++    # Lines between the leading __future__ import and the first other import that hold a
++    # skipped import must stay in place, so they are emitted right after the future section.
++    skipped_after_future: list[str] = []
+     for section in sections:
+         section_output = _build_import_group(
+             parsed, config, section, remove_imports, import_type, is_lazy=False
+@@ -80,6 +83,7 @@ def sorted_imports(
+             if section_name in parsed.place_imports:
+                 parsed.place_imports[section_name] = section_output
+                 continue
++            is_first_output = not output
+ 
+             section_title = config.import_headings.get(section_name.lower(), "")
+             if section_title and section_title not in seen_headings:
+@@ -107,6 +111,15 @@ def sorted_imports(
+                 output += [""] * config.lines_between_sections
+ 
+             output += section_output
++            if is_first_output and section == "FUTURE" and parsed.future_skip_end != -1:
++                skipped_after_future = formatted_output[
++                    parsed.import_index : parsed.future_skip_end
++                ]
++                while skipped_after_future and not skipped_after_future[0].strip():
++                    skipped_after_future.pop(0)
++                while skipped_after_future and not skipped_after_future[-1].strip():
++                    skipped_after_future.pop()
++                output += [""] + skipped_after_future
+ 
+             pending_lines_before = False
+         else:
+@@ -128,6 +141,8 @@ def sorted_imports(
+     output_at = 0
+     if parsed.import_index < parsed.original_line_count:
+         output_at = parsed.import_index
++    if skipped_after_future:
++        del formatted_output[output_at : parsed.future_skip_end]
+     formatted_output[output_at:0] = output
+ 
+     if output:
+diff --git a/isort/parse.py b/isort/parse.py
+index 0367839..0cae743 100644
+--- a/isort/parse.py
++++ b/isort/parse.py
+@@ -71,6 +71,17 @@ class ParsedContent(NamedTuple):
+     trailing_commas: set[str]
+ 
+ 
++class _ParsedContentWithFutureSkips(ParsedContent):
++    """``ParsedContent`` that also records where skipped lines following a future import end.
++
++    ``future_skip_end`` is the index in ``lines_without_imports`` just past the last
++    ``isort: skip`` line that sits between the leading ``__future__`` import and the first
++    other import. Those lines must stay in place, between the future and the sorted imports.
++    """
++
++    future_skip_end: int = -1
++
++
+ # Ignore DeepSource cyclomatic complexity check for this function. It is one
+ # the main entrypoints so sort of expected to be complex.
+ # skipcq: PY-R1000
+@@ -115,6 +126,8 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+     index = 0
+     import_index = -1
+     in_quote = ""
++    in_future_block = False
++    future_skip_end = -1
+     while index < line_count:
+         line = in_lines[index]
+         index += 1
+@@ -139,6 +152,8 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+ 
+         if skipping_line:
+             out_lines.append(line)
++            if in_future_block:
++                future_skip_end = len(out_lines)
+             continue
+ 
+         lstripped_line = line.lstrip()
+@@ -199,6 +214,8 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+             raw_lines = [raw_line]
+             if not type_of_import:
+                 out_lines.append(raw_line)
++                if in_future_block and ("isort:skip" in line or "isort: skip" in line):
++                    future_skip_end = len(out_lines)
+                 continue
+ 
+             # Detect PEP 810 lazy imports (``lazy import X`` / ``lazy from X import Y``).
+@@ -320,6 +337,10 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+                     verbose_output.append(
+                         f"from-type place_module for {import_from} returned {placed_module}"
+                     )
++                if placed_module == "FUTURE" and import_index == statement_index - 1:
++                    in_future_block = True
++                elif placed_module != "FUTURE":
++                    in_future_block = False
+                 if placed_module == "":
+                     warn(
+                         f"could not place module {import_from} of line {line} --"
+@@ -433,6 +454,8 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+                                 categorized_comments["above"]["straight"].get(module, [])
+                             )
+                     placed_module = finder(module)
++                    if placed_module != "FUTURE":
++                        in_future_block = False
+                     if config.verbose and not config.only_modified:
+                         print(f"else-type place_module for {module} returned {placed_module}")
+ 
+@@ -469,8 +492,10 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+                     ] = straight_import
+ 
+     change_count = len(out_lines) - original_line_count
++    if in_future_block:
++        future_skip_end = -1
+ 
+-    return ParsedContent(
++    parsed = _ParsedContentWithFutureSkips(
+         in_lines=in_lines,
+         lines_without_imports=out_lines,
+         import_index=import_index,
+@@ -486,3 +511,5 @@ def file_contents(contents: str, config: Config = DEFAULT_CONFIG) -> ParsedConte
+         verbose_output=verbose_output,
+         trailing_commas=trailing_commas,
+     )
++    parsed.future_skip_end = future_skip_end
++    return parsed
+diff --git a/tests/unit/test_regressions.py b/tests/unit/test_regressions.py
+index 52b2df0..7f4e11a 100644
+--- a/tests/unit/test_regressions.py
++++ b/tests/unit/test_regressions.py
+@@ -2260,3 +2260,28 @@ def test_noqa_added_to_long_combined_straight_imports_with_bare_comment_issue_20
+         to_sort, multi_line_output=7, combine_straight_imports=True, line_length=40
+     )
+     assert first_pass == ("import a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p  #  # NOQA\n")
++
++
++def test_isort_skip_kept_in_place_after_future_import_skip_marker_issue():
++    """Ensure an `isort: skip` import directly after a __future__ import stays in place.
++    The sorted imports must follow it rather than the skipped import moving to the bottom.
++    """
++    assert (
++        isort.code(
++            "from __future__ import annotations\n\n"
++            "from foo import bar  # isort: skip\n"
++            "from bar import baz\n\n"
++            "baz + bar\n"
++        )
++        == "from __future__ import annotations\n\n"
++        "from foo import bar  # isort: skip\n\n"
++        "from bar import baz\n\n"
++        "baz + bar\n"
++    )
++    assert isort.check_code(
++        "from __future__ import annotations\n\n"
++        "from foo import bar  # isort: skip\n\n"
++        "from bar import baz\n\n"
++        "baz + bar\n",
++        show_diff=True,
++    )

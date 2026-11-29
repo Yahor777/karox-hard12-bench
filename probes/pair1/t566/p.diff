@@ -1,0 +1,35 @@
+diff --git a/serde/se.py b/serde/se.py
+index c3f5a20..3bfe230 100644
+--- a/serde/se.py
++++ b/serde/se.py
+@@ -375,6 +375,19 @@ def is_dataclass_without_se(cls: type[Any]) -> bool:
+     return TO_DICT not in scope.funcs
+ 
+ 
++def _find_global_class_serializer(typ: type[Any]) -> ClassSerializer | None:
++    """
++    Find the globally registered class serializer that serializes `typ` exactly.
++    The last registered serializer wins, the same as in `Renderer`.
++    """
++    found: ClassSerializer | None = None
++    for class_serializer in GLOBAL_CLASS_SERIALIZER:
++        for method in class_serializer.__class__.serialize.methods:  # type: ignore
++            if method.signature.types[1] is typ:
++                found = class_serializer
++    return found
++
++
+ def to_obj(
+     o: Any,
+     named: bool,
+@@ -410,6 +423,10 @@ def to_obj(
+ 
+         if o is None:
+             return None
++        # Custom class serializer takes priority, as it does for class fields.
++        custom_serializer = _find_global_class_serializer(type(o))
++        if custom_serializer is not None:
++            return custom_serializer.serialize(o)
+         if is_dataclass_without_se(o):
+             # Do not automatically implement beartype if dataclass without serde decorator
+             # is passed, because it is surprising for users

@@ -1,0 +1,24 @@
+diff --git a/virtualizarr/accessor.py b/virtualizarr/accessor.py
+index 5a63e73..a80d783 100644
+--- a/virtualizarr/accessor.py
++++ b/virtualizarr/accessor.py
+@@ -285,6 +285,19 @@ class _VirtualiZarrDatasetAccessor:
+             for var in self.ds.variables.values()
+         )
+ 
++    def nrefs(self) -> int:
++        """
++        Total number of virtual references in this dataset.
++
++        Counts the chunk references held by every ManifestArray in the dataset.
++        Non-virtual (loadable) variables are ignored.
++        """
++        return sum(
++            len(var.data.manifest)
++            for var in self.ds.variables.values()
++            if isinstance(var.data, ManifestArray)
++        )
++
+ 
+ @xr.register_dataset_accessor("vz")
+ class VirtualiZarrDatasetAccessor(_VirtualiZarrDatasetAccessor):

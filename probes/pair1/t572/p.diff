@@ -1,0 +1,21 @@
+diff --git a/src/pipecat/evals/scenario.py b/src/pipecat/evals/scenario.py
+index d050294..b41521f 100644
+--- a/src/pipecat/evals/scenario.py
++++ b/src/pipecat/evals/scenario.py
+@@ -558,8 +558,15 @@ def _parse_dtmf(dtmf: Any, path: Path, turn_idx: int) -> str | None:
+     if dtmf is None:
+         return None
+     # YAML parses an unquoted digit sequence as an int (`dtmf: 123`); normalize so
+-    # both `dtmf: 123` and `dtmf: "123#"` work the same.
++    # both `dtmf: 123` and `dtmf: "123#"` work the same. YAML 1.1 also rewrites
++    # leading-zero (`010` -> 8) and hex (`0x10` -> 16) literals, which loses the
++    # original digits, so warn and point the user at quoting.
+     if isinstance(dtmf, int):
++        logger.warning(
++            f"{path}: turn #{turn_idx} 'dtmf: {dtmf}' was parsed as an integer by YAML, "
++            "which may have changed the intended digits (e.g. octal '010' -> 8, hex "
++            "'0x10' -> 16). Quote the value (e.g. dtmf: \"010\") to preserve the sequence."
++        )
+         dtmf = str(dtmf)
+     if not isinstance(dtmf, str) or not dtmf:
+         raise ValueError(

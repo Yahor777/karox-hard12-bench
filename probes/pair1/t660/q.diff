@@ -1,0 +1,188 @@
+diff --git a/tests/test_formatter.py b/tests/test_formatter.py
+index 8107973..3b7a19f 100644
+--- a/tests/test_formatter.py
++++ b/tests/test_formatter.py
+@@ -481,6 +481,57 @@ class TestCommentPreservation:
+         """)
+         assert "-- Second function" in src
+ 
++    def test_comment_inside_body_stays_in_body(self) -> None:
++        src = _fmt("""
++            public fn f(-> @Int)
++              requires(true)
++              ensures(true)
++              effects(pure)
++            {
++              -- before the literal
++              1
++            }
++
++            public fn g(-> @Int)
++              requires(true)
++              ensures(true)
++              effects(pure)
++            {
++              2
++            }
++        """)
++        lines = src.split("\n")
++        idx = lines.index("  -- before the literal")
++        assert lines[idx + 1] == "  1"
++        assert src.index("-- before the literal") < src.index("public fn g")
++
++    def test_comment_at_end_of_body_stays_in_body(self) -> None:
++        src = _fmt("""
++            public fn f(-> @Int)
++              requires(true)
++              ensures(true)
++              effects(pure)
++            {
++              2
++              -- trailing note
++            }
++        """)
++        lines = src.split("\n")
++        idx = lines.index("  -- trailing note")
++        assert lines[idx + 1] == "}"
++
++    def test_body_comment_idempotent(self) -> None:
++        _fmt_roundtrip("""
++            public fn f(-> @Int)
++              requires(true)
++              ensures(true)
++              effects(pure)
++            {
++              -- note
++              1
++            }
++        """)
++
+ 
+ # =====================================================================
+ # Parenthesization
+diff --git a/vera/formatter.py b/vera/formatter.py
+index e56eaeb..de3d504 100644
+--- a/vera/formatter.py
++++ b/vera/formatter.py
+@@ -14,7 +14,7 @@ format_source(source, file=None) -> str
+ from __future__ import annotations
+ 
+ import re
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ 
+ _STRING_ENCODE_MAP = {
+     "\\": "\\\\",
+@@ -227,6 +227,12 @@ class _Attached:
+     header: list[Comment]
+     # Comments after last declaration
+     footer: list[Comment]
++    # Comments inside a function body, keyed by the start line of the
++    # body statement (or result expression) they precede
++    body: dict[int, list[Comment]] = field(default_factory=dict)
++    # Comments inside a function body after its last statement, keyed by
++    # the function's declaration line
++    body_tail: dict[int, list[Comment]] = field(default_factory=dict)
+ 
+ 
+ def _attach_comments(
+@@ -237,6 +243,40 @@ def _attach_comments(
+     if not comments:
+         return _Attached(before={}, inline={}, header=[], footer=[])
+ 
++    body: dict[int, list[Comment]] = {}
++    body_tail: dict[int, list[Comment]] = {}
++    claimed: set[int] = set()
++    for tld in program.declarations:
++        if not (isinstance(tld.decl, FnDecl) and tld.span):
++            continue
++        fn = tld.decl
++        # Body region: after the contracts, before the closing brace.
++        # A where-block (if any) starts the nested fns, which are not
++        # tracked as declarations, so the region ends before it.
++        region_start = max(
++            [tld.span.line]
++            + [c.span.end_line for c in fn.contracts if c.span]
++        )
++        region_end = tld.span.end_line
++        if fn.where_fns and fn.where_fns[0].span:
++            region_end = fn.where_fns[0].span.line
++        nodes = [
++            s.span.line for s in fn.body.statements if s.span
++        ]
++        if fn.body.expr.span:
++            nodes.append(fn.body.expr.span.line)
++        for idx, c in enumerate(comments):
++            if idx in claimed or c.inline:
++                continue
++            if not (region_start < c.line and c.end_line < region_end):
++                continue
++            claimed.add(idx)
++            following = [n for n in nodes if n > c.end_line]
++            if following:
++                body.setdefault(min(following), []).append(c)
++            else:
++                body_tail.setdefault(tld.span.line, []).append(c)
++
+     # Collect anchor lines from top-level declarations
+     anchors: list[int] = []
+     last_end = 0
+@@ -267,7 +307,9 @@ def _attach_comments(
+     before: dict[int, list[Comment]] = {}
+     inline: dict[int, Comment] = {}
+ 
+-    for c in comments:
++    for idx, c in enumerate(comments):
++        if idx in claimed:
++            continue
+         if c.inline:
+             inline[c.line] = c
+             continue
+@@ -287,7 +329,8 @@ def _attach_comments(
+                 footer.append(c)
+ 
+     return _Attached(before=before, inline=inline,
+-                     header=header, footer=footer)
++                     header=header, footer=footer,
++                     body=body, body_tail=body_tail)
+ 
+ 
+ # =====================================================================
+@@ -498,7 +541,7 @@ class Formatter:
+ 
+         # Body
+         self._indent_inc()
+-        self._emit_block_body(fn.body)
++        self._emit_fn_body(fn)
+         self._indent_dec()
+ 
+         # Closing brace
+@@ -508,6 +551,28 @@ class Formatter:
+         if fn.where_fns:
+             self._emit_where_block(fn.where_fns)
+ 
++    def _emit_fn_body(self, fn: FnDecl) -> None:
++        """Emit a function body, re-inserting comments that sat inside it."""
++        body = fn.body
++        for stmt in body.statements:
++            if stmt.span:
++                self._emit_body_comments(stmt.span.line)
++            self._emit_stmt(stmt)
++        if body.expr.span:
++            self._emit_body_comments(body.expr.span.line)
++        self._emit_block_expr(body.expr)
++        if fn.span:
++            for c in self._attached.body_tail.get(fn.span.line, []):
++                self._emit_comment(c)
++
++    def _emit_body_comments(self, line: int) -> None:
++        for c in self._attached.body.pop(line, []):
++            self._emit_comment(c)
++
++    def _emit_comment(self, c: Comment) -> None:
++        for cline in c.text.split("\n"):
++            self._line(cline.strip())
++
+     def _emit_where_block(self, fns: tuple[FnDecl, ...]) -> None:
+         self._line("where {")
+         for i, fn in enumerate(fns):

@@ -1,0 +1,55 @@
+diff --git a/nicegui/elements/input.js b/nicegui/elements/input.js
+index 6bebd0f..654e74e 100644
+--- a/nicegui/elements/input.js
++++ b/nicegui/elements/input.js
+@@ -32,11 +32,6 @@ export default {
+     if (element) element.props.value = this.inputValue;
+   },
+   watch: {
+-    value(newValue) {
+-      this.emitting = false;
+-      this.inputValue = newValue;
+-      this.$nextTick(() => (this.emitting = true));
+-    },
+     inputValue(newValue) {
+       if (!this.emitting) return;
+       this.$emit("update:value", newValue);
+@@ -57,7 +52,9 @@ export default {
+   },
+   methods: {
+     updateValue() {
++      this.emitting = false;
+       this.inputValue = this.value;
++      this.$nextTick(() => (this.emitting = true));
+     },
+     perform_autocomplete(e) {
+       if (this.shadowText) {
+diff --git a/tests/test_input.py b/tests/test_input.py
+index b44e6a8..9eb0aad 100644
+--- a/tests/test_input.py
++++ b/tests/test_input.py
+@@ -112,6 +112,24 @@ def test_input_validation(method: Literal['dict', 'sync', 'async'], screen: Scre
+     assert_validation(True)
+ 
+ 
++def test_input_validation_keeps_fast_typing_under_latency(screen: Screen):
++    @ui.page('/')
++    def page():
++        ui.input('Name', validation=lambda value: 'Short' if len(value) < 3 else None)
++
++    screen.open('/')
++    # simulate a slow network by delaying every message sent from the client to the server
++    screen.selenium.execute_script('''
++        const socket = window.socket;
++        const emit = socket.emit.bind(socket);
++        socket.emit = (...args) => setTimeout(() => emit(...args), 300);
++    ''')
++    element = screen.selenium.find_element(By.XPATH, '//*[@aria-label="Name"]')
++    element.send_keys('abcdef')
++    screen.wait(2)
++    assert element.get_attribute('value') == 'abcdef'
++
++
+ def test_input_with_multi_word_error_message(screen: Screen):
+     @ui.page('/')
+     def page():

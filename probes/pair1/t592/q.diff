@@ -1,0 +1,92 @@
+diff --git a/src/sqlfluff/utils/reflow/reindent.py b/src/sqlfluff/utils/reflow/reindent.py
+index d0f2a15..7a54664 100644
+--- a/src/sqlfluff/utils/reflow/reindent.py
++++ b/src/sqlfluff/utils/reflow/reindent.py
+@@ -714,6 +714,54 @@ def _revise_skipped_source_lines(
+             lines.remove(line)
+ 
+ 
++def _revise_consumed_newline_lines(
++    lines: list[_IndentLine], elements: ReflowSequenceType
++) -> None:
++    """Given an initial set of individual lines. Remove any without a rendered newline.
++
++    NOTE: This mutates the `lines` argument.
++
++    A newline which has been consumed by a whitespace control tag (e.g.
++    `{{-`) is present in the source, but not in the rendered output. If
++    the first rendered element on the line is a templated value (e.g.
++    `{{- "," if not loop.last }}`), then in the rendered output that
++    element is not at the start of a line at all. Any indent expected for
++    it is therefore not meaningful, and because the same source line is
++    rendered several times (e.g. within a loop) the expected indents can
++    conflict, causing fixes to oscillate. We skip these lines.
++
++    Block tags (e.g. `{%- if %}`) are not affected by this.
++    """
++    reflow_logger.debug("# Revise consumed newline lines.")
++    for line in lines[:]:
++        initial_point = cast(ReflowPoint, elements[line.indent_points[0].idx])
++        # Only consider points with no rendered newline, but with consumed ones.
++        if any(seg.is_type("newline") for seg in initial_point.segments):
++            continue
++        if not any(
++            seg.is_type("placeholder") and "\n" in cast(TemplateSegment, seg).source_str
++            for seg in initial_point.segments
++        ):
++            continue
++        first_block = elements[line.indent_points[0].idx + 1]
++        if not first_block.segments:  # pragma: no cover
++            continue
++        first_seg = first_block.segments[0]
++        if first_seg.pos_marker is None or first_seg.pos_marker.is_literal():
++            continue
++        # Block tags have their own handling. Leave them alone.
++        if (
++            first_seg.is_type("placeholder")
++            and cast(TemplateSegment, first_seg).block_type != "templated"
++        ):
++            continue
++        reflow_logger.debug(
++            "    Removing line %s from linting as its newline is consumed.",
++            first_seg.pos_marker.working_line_no,
++        )
++        lines.remove(line)
++
++
+ def _revise_comment_lines(
+     lines: list[_IndentLine], elements: ReflowSequenceType, ignore_comment_lines: bool
+ ) -> None:
+@@ -1817,6 +1865,7 @@ def lint_indent_points(
+     # off the detection algorithm.
+     _revise_skipped_source_lines(lines, elements)
+     _revise_templated_lines(lines, elements)
++    _revise_consumed_newline_lines(lines, elements)
+     # Revise comment indents
+     _revise_comment_lines(lines, elements, ignore_comment_lines=ignore_comment_lines)
+ 
+diff --git a/test/fixtures/rules/std_rule_cases/LT02-indent.yml b/test/fixtures/rules/std_rule_cases/LT02-indent.yml
+index 3a15f8a..ab3fa3a 100644
+--- a/test/fixtures/rules/std_rule_cases/LT02-indent.yml
++++ b/test/fixtures/rules/std_rule_cases/LT02-indent.yml
+@@ -2376,6 +2376,20 @@ test_pass_templated_join:
+         left join b using(x)
+     {% endif %}
+ 
++test_pass_consumed_newline_before_value_in_loop:
++  # Consumed newlines (from `{{-`) before a templated value in a loop
++  # don't start a line in the rendered output, so the indent of the
++  # line shouldn't be linted. Previously the expected indent flipped
++  # between iterations, causing the fix to oscillate.
++  pass_str: |
++    SELECT
++    {%- for label in ['a', 'b'] %}
++            (SELECT 1)
++                AS {{ label }}
++        {{- "," if not loop.last }}
++    {%- endfor %}
++    FROM t
++
+ test_whitespace_control_issue_5277:
+   # https://github.com/sqlfluff/sqlfluff/issues/5277
+   fail_str: |

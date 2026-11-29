@@ -1,0 +1,50 @@
+diff --git a/sqlglot/parser.py b/sqlglot/parser.py
+index 2a87abc..4dcf94a 100644
+--- a/sqlglot/parser.py
++++ b/sqlglot/parser.py
+@@ -5859,7 +5859,9 @@ class Parser:
+         this = this or self._parse_bitwise()
+         negate = self._match(TokenType.NOT)
+ 
++        chained = False
+         if self._match_set(self.RANGE_PARSERS):
++            chained = self._prev.token_type != TokenType.IS
+             expression = self.RANGE_PARSERS[self._prev.token_type](self, this)
+             if not expression:
+                 return this
+@@ -5880,8 +5882,19 @@ class Parser:
+         if self._match(TokenType.IS):
+             this = self._parse_is(this)
+ 
++        # Range operators such as IN and LIKE chain left-to-right, e.g. "x IN (0) IN (1)"
++        if chained and self._next_is_range():
++            if isinstance(this, exp.Not):
++                this = self.expression(exp.Paren(this=this))
++            return self._parse_range(this)
++
+         return this
+ 
++    def _next_is_range(self) -> bool:
++        if self._curr and self._curr.token_type == TokenType.NOT:
++            return bool(self._next and self._next.token_type in self.RANGE_PARSERS)
++        return bool(self._curr and self._curr.token_type in self.RANGE_PARSERS)
++
+     def _negate_range(self, this: exp.Expr | None = None) -> exp.Expr | None:
+         if not this:
+             return this
+diff --git a/tests/dialects/test_sqlite.py b/tests/dialects/test_sqlite.py
+index 76ac1c7..541e5e1 100644
+--- a/tests/dialects/test_sqlite.py
++++ b/tests/dialects/test_sqlite.py
+@@ -206,6 +206,11 @@ class TestSQLite(Validator):
+         )
+         self.validate_identity("SELECT SQLITE_VERSION()")
+ 
++    def test_chained_range_operators(self):
++        self.validate_identity("SELECT 1 IN (0) IN (1)")
++        self.validate_identity("SELECT (NOT 1 IN (0)) IN (1)")
++        self.validate_identity("SELECT a LIKE 'x' IN (1)")
++
+     def test_strftime(self):
+         self.validate_identity("SELECT STRFTIME('%Y/%m/%d', 'now')")
+         self.validate_identity("SELECT STRFTIME('%Y-%m-%d', '2016-10-16', 'start of month')")

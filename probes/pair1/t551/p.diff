@@ -1,0 +1,29 @@
+diff --git a/sdk/python/kfp/cli/component.py b/sdk/python/kfp/cli/component.py
+index 02665e4..a1ade8d 100644
+--- a/sdk/python/kfp/cli/component.py
++++ b/sdk/python/kfp/cli/component.py
+@@ -113,13 +113,20 @@ class ComponentBuilder():
+                 f'Building KFP package from local directory {kfp_package_path}')
+             temp_dir = pathlib.Path(tempfile.mkdtemp())
+             try:
++                # Use the current interpreter and let pip provision the build
++                # dependencies (e.g. setuptools) instead of relying on a
++                # `python3` on PATH that has setuptools installed.
+                 subprocess.run([
+-                    'python3',
+-                    kfp_package_path / 'setup.py',
+-                    'bdist_wheel',
+-                    '--dist-dir',
++                    sys.executable,
++                    '-m',
++                    'pip',
++                    'wheel',
++                    '--no-deps',
++                    '--wheel-dir',
+                     str(temp_dir),
++                    str(kfp_package_path),
+                 ],
++                               check=True,
+                                cwd=kfp_package_path)
+                 wheel_files = list(temp_dir.glob('*.whl'))
+                 if len(wheel_files) != 1:

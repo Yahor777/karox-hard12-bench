@@ -1,0 +1,116 @@
+diff --git a/newton/_src/solvers/vbd/rigid_vbd_kernels.py b/newton/_src/solvers/vbd/rigid_vbd_kernels.py
+index a78c789..b5136cb 100644
+--- a/newton/_src/solvers/vbd/rigid_vbd_kernels.py
++++ b/newton/_src/solvers/vbd/rigid_vbd_kernels.py
+@@ -651,20 +651,31 @@ def evaluate_rigid_contact_from_collision(
+     x_c_a_prev = contact_surface_point(X_wa_prev, contact_point_a_local, contact_offset_a_local)
+     x_c_b_prev = contact_surface_point(X_wb_prev, contact_point_b_local, contact_offset_b_local)
+ 
++    # The normal constraint is measured between the core support points (see
++    # contact_surface_separation), so the normal force, its damping and its Hessian use the
++    # core lever arm. The surface offset rotates with the body within a step, so using it here
++    # would add a spurious rotation-dependent torque. Friction acts at the surface anchor.
++    x_core_a_now = wp.transform_point(X_wa, contact_point_a_local)
++    x_core_b_now = wp.transform_point(X_wb, contact_point_b_local)
++    x_core_a_prev = wp.transform_point(X_wa_prev, contact_point_a_local)
++    x_core_b_prev = wp.transform_point(X_wb_prev, contact_point_b_local)
++
+     n_outer = wp.outer(contact_normal, contact_normal)
+ 
+     v_rel = (x_c_b_now - x_c_b_prev - x_c_a_now + x_c_a_prev) / dt
+-    v_dot_n = wp.dot(contact_normal, v_rel)
++    v_dot_n = wp.dot(contact_normal, (x_core_b_now - x_core_b_prev - x_core_a_now + x_core_a_prev)) / dt
+ 
+-    if hard_contact == 1:
+-        f_total = contact_normal * f_n
+-        K_total = contact_ke * n_outer
++    f_normal = contact_normal * f_n
++    K_normal = contact_ke * n_outer
++    f_tan = wp.vec3(0.0)
++    K_tan = wp.mat33(0.0)
+ 
++    if hard_contact == 1:
+         if friction_mu > 0.0 and f_n > 0.0:
+             # ALM tangential friction with Coulomb cone clamping.
+             # Tangential constraint: rel_disp + friction_c0
+             # (friction_c0 = (1 - alpha) * C0_t, pre-scaled by the caller).
+-            v_t = v_rel - contact_normal * v_dot_n
++            v_t = v_rel - contact_normal * wp.dot(contact_normal, v_rel)
+             tangential_disp = -(v_t * dt)
+             lam_t = contact_lam - contact_normal * lam_n
+             f_t_vec = contact_ke_t * (tangential_disp + friction_c0) + lam_t
+@@ -673,48 +684,49 @@ def evaluate_rigid_contact_from_collision(
+             if f_t_len > cone_limit and f_t_len > 0.0:
+                 cone_ratio = cone_limit / f_t_len
+                 f_t_vec = f_t_vec * cone_ratio
+-            f_total = f_total + f_t_vec
++            f_tan = f_t_vec
+             I3 = wp.identity(n=3, dtype=float)
+-            K_total = K_total + contact_ke_t * (I3 - n_outer)
++            K_tan = contact_ke_t * (I3 - n_outer)
+     else:
+-        # Soft contact: normal penalty + IPC velocity-based friction
+-        f_total = contact_normal * f_n
+-        K_total = contact_ke * n_outer
+-
++        # Soft contact: IPC velocity-based friction on top of the normal penalty.
+         if friction_mu > 0.0 and f_n > 0.0:
+-            v_t = v_rel - contact_normal * v_dot_n
++            v_t = v_rel - contact_normal * wp.dot(contact_normal, v_rel)
+             f_friction, K_friction = compute_projected_isotropic_friction(
+                 friction_mu, f_n, contact_normal, v_t * dt, friction_epsilon * dt
+             )
+-            f_total = f_total + f_friction
+-            K_total = K_total + K_friction
++            f_tan = f_friction
++            K_tan = K_friction
+ 
+     if contact_kd > 0.0 and v_dot_n < 0.0 and f_n > 0.0:
+-        f_total = f_total - contact_kd * v_dot_n * contact_normal
+-        K_total = K_total + (contact_kd / dt) * n_outer
++        f_normal = f_normal - contact_kd * v_dot_n * contact_normal
++        K_normal = K_normal + (contact_kd / dt) * n_outer
++
++    f_total = f_normal + f_tan
+ 
+-    r_a = x_c_a_now - x_com_a_now
+-    r_b = x_c_b_now - x_com_b_now
++    r_a_n = x_core_a_now - x_com_a_now
++    r_b_n = x_core_b_now - x_com_b_now
++    r_a_t = x_c_a_now - x_com_a_now
++    r_b_t = x_c_b_now - x_com_b_now
+ 
+-    r_a_skew = wp.skew(r_a)
+-    r_a_skew_T_K = wp.transpose(r_a_skew) * K_total
+-    h_aa_a = r_a_skew_T_K * r_a_skew
+-    h_al_a = -r_a_skew_T_K
++    r_a_n_skew_T_K = wp.transpose(wp.skew(r_a_n)) * K_normal
++    r_a_t_skew_T_K = wp.transpose(wp.skew(r_a_t)) * K_tan
++    h_aa_a = r_a_n_skew_T_K * wp.skew(r_a_n) + r_a_t_skew_T_K * wp.skew(r_a_t)
++    h_al_a = -(r_a_n_skew_T_K + r_a_t_skew_T_K)
+ 
+-    r_b_skew = wp.skew(r_b)
+-    r_b_skew_T_K = wp.transpose(r_b_skew) * K_total
+-    h_aa_b = r_b_skew_T_K * r_b_skew
+-    h_al_b = -r_b_skew_T_K
++    r_b_n_skew_T_K = wp.transpose(wp.skew(r_b_n)) * K_normal
++    r_b_t_skew_T_K = wp.transpose(wp.skew(r_b_t)) * K_tan
++    h_aa_b = r_b_n_skew_T_K * wp.skew(r_b_n) + r_b_t_skew_T_K * wp.skew(r_b_t)
++    h_al_b = -(r_b_n_skew_T_K + r_b_t_skew_T_K)
+ 
+     return (
+         -f_total,
+-        wp.cross(r_a, -f_total),
+-        K_total,
++        wp.cross(r_a_n, -f_normal) + wp.cross(r_a_t, -f_tan),
++        K_normal + K_tan,
+         h_al_a,
+         h_aa_a,
+         f_total,
+-        wp.cross(r_b, f_total),
+-        K_total,
++        wp.cross(r_b_n, f_normal) + wp.cross(r_b_t, f_tan),
++        K_normal + K_tan,
+         h_al_b,
+         h_aa_b,
+     )

@@ -1,0 +1,58 @@
+diff --git a/nicegui/elements/input.js b/nicegui/elements/input.js
+index 6bebd0f..79b560a 100644
+--- a/nicegui/elements/input.js
++++ b/nicegui/elements/input.js
+@@ -18,6 +18,7 @@ export default {
+   `,
+   props: {
+     _autocomplete: Array,
++    _seq: Number,
+     value: String,
+     id: String,
+   },
+@@ -25,6 +26,7 @@ export default {
+     return {
+       inputValue: this.value,
+       emitting: true,
++      sentCount: 0,
+     };
+   },
+   beforeUnmount() {
+@@ -33,12 +35,15 @@ export default {
+   },
+   watch: {
+     value(newValue) {
++      // ignore values that predate changes which are still on their way to the server (e.g. from validation)
++      if (this._seq < this.sentCount) return;
+       this.emitting = false;
+       this.inputValue = newValue;
+       this.$nextTick(() => (this.emitting = true));
+     },
+     inputValue(newValue) {
+       if (!this.emitting) return;
++      this.sentCount++;
+       this.$emit("update:value", newValue);
+     },
+   },
+diff --git a/nicegui/elements/input.py b/nicegui/elements/input.py
+index 0805e94..688db30 100644
+--- a/nicegui/elements/input.py
++++ b/nicegui/elements/input.py
+@@ -72,6 +72,7 @@ class Input(LabelElement, ValidationElement[str | None], DisableableElement, com
+                 icon = Icon('visibility_off').style('cursor: pointer').on('click', toggle_type)
+ 
+         self._props['_autocomplete'] = autocomplete or []
++        self._props['_seq'] = 0  # number of changes received from the client, see input.js
+ 
+         if prefix is not None:
+             self._props['prefix'] = prefix
+@@ -114,6 +115,9 @@ class Input(LabelElement, ValidationElement[str | None], DisableableElement, com
+             self._props['suffix'] = value
+ 
+     def _handle_value_change(self, value: Any) -> None:
++        if not self._send_update_on_value_change:  # change came from the client
++            with self._props.suspend_updates():
++                self._props['_seq'] += 1
+         super()._handle_value_change(value)
+         if self._send_update_on_value_change:
+             self.run_method('updateValue')

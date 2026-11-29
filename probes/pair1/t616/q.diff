@@ -1,0 +1,93 @@
+diff --git a/moto/kms/models.py b/moto/kms/models.py
+index d2853d5..668b0b1 100644
+--- a/moto/kms/models.py
++++ b/moto/kms/models.py
+@@ -489,7 +489,7 @@ class KmsBackend(BaseBackend):
+         key_id = self.get_alias_name(key_id)
+         key_id = self.get_key_id(key_id)
+         if key_id.startswith("alias/"):
+-            key_id = self.get_key_id(self.get_key_id_from_alias(key_id))  # type: ignore[arg-type]
++            key_id = self.get_key_id(self.get_key_id_from_alias(key_id) or key_id)
+         return key_id
+ 
+     def alias_exists(self, alias_name: str) -> bool:
+@@ -597,12 +597,18 @@ class KmsBackend(BaseBackend):
+         return ciphertext_blob, arn
+ 
+     def decrypt(
+-        self, ciphertext_blob: bytes, encryption_context: dict[str, str]
++        self,
++        ciphertext_blob: bytes,
++        encryption_context: dict[str, str],
++        key_id: Optional[str] = None,
+     ) -> tuple[bytes, str]:
++        if key_id is not None:
++            key_id = self.any_id_to_key_id(key_id)
+         plaintext, key_id = decrypt(
+             master_keys=self.keys,
+             ciphertext_blob=ciphertext_blob,
+             encryption_context=encryption_context,
++            key_id=key_id,
+         )
+         arn = self.keys[key_id].arn
+         return plaintext, arn
+diff --git a/moto/kms/responses.py b/moto/kms/responses.py
+index 8ec091b..a39668a 100644
+--- a/moto/kms/responses.py
++++ b/moto/kms/responses.py
+@@ -443,9 +443,12 @@ class KmsResponse(BaseResponse):
+         """https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html"""
+         ciphertext_blob = self._get_param("CiphertextBlob")
+         encryption_context = self._get_param("EncryptionContext", {})
++        key_id = self._get_param("KeyId")
+ 
+         plaintext, arn = self.kms_backend.decrypt(
+-            ciphertext_blob=ciphertext_blob, encryption_context=encryption_context
++            ciphertext_blob=ciphertext_blob,
++            encryption_context=encryption_context,
++            key_id=key_id,
+         )
+ 
+         plaintext_response = base64.b64encode(plaintext).decode("utf-8")
+diff --git a/moto/kms/utils.py b/moto/kms/utils.py
+index 881d17b..b9cab7a 100644
+--- a/moto/kms/utils.py
++++ b/moto/kms/utils.py
+@@ -7,7 +7,7 @@ import struct
+ from abc import ABCMeta, abstractmethod
+ from collections import namedtuple
+ from enum import Enum
+-from typing import Any
++from typing import Any, Optional
+ 
+ from cryptography.exceptions import InvalidSignature
+ from cryptography.hazmat.backends import default_backend
+@@ -400,6 +400,7 @@ def decrypt(
+     master_keys: dict[str, Any],
+     ciphertext_blob: bytes,
+     encryption_context: dict[str, str],
++    key_id: Optional[str] = None,
+ ) -> tuple[bytes, str]:
+     """Decrypt a ciphertext blob using a master key material.
+ 
+@@ -410,6 +411,7 @@ def decrypt(
+     :param dict master_keys: Mapping of a KmsBackend's known master keys
+     :param bytes ciphertext_blob: moto-structured ciphertext blob encrypted under a moto master key in master_keys
+     :param dict[str, str] encryption_context: KMS-style encryption context
++    :param str key_id: Optional raw key ID the caller asserts the ciphertext was encrypted under
+     :returns: plaintext bytes and moto key ID
+     :rtype: bytes and str
+     """
+@@ -418,6 +420,12 @@ def decrypt(
+     except Exception:
+         raise InvalidCiphertextException()
+ 
++    if key_id is not None and key_id != ciphertext.key_id:
++        raise AccessDeniedException(
++            "The ciphertext refers to a customer master key that does not exist, "
++            "does not exist in this region, or you are not allowed to access."
++        )
++
+     aad = _serialize_encryption_context(encryption_context=encryption_context)
+ 
+     try:
