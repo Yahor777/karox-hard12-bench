@@ -93,6 +93,8 @@ export PYTHONPATH="$ROOT/harbor_agents"
 # Runner load every 30 s (CPU run queue, memory, iowait): shows contention when several
 # task containers share this runner.
 nohup vmstat -t 30 >"$WORK/logs/vmstat.log" 2>&1 &
+# Per trial container: CPU-seconds, memory, processes (scripts/cstats.sh).
+nohup bash "$ROOT/scripts/cstats.sh" "$WORK/logs/cstats.log" >/dev/null 2>&1 &
 read -r -a DIRS <<<"$TASKDIRS"
 read -r -a NS <<<"$NUMS"
 for i in "${!DIRS[@]}"; do

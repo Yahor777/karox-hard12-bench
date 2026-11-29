@@ -153,6 +153,7 @@ jobs:
           cp "$W/audit/audit.jsonl" "out/audit-${{ matrix.n }}-${{ matrix.armname }}.jsonl" 2>/dev/null || true
           mkdir -p out/gw && tail -200 "$W/logs/litellm.log" > out/gw/litellm-tail.log 2>/dev/null || true
           cp "$W/logs/vmstat.log" out/gw/ 2>/dev/null || true
+          cp "$W/logs/cstats.log" out/gw/ 2>/dev/null || true
           df -h / | tail -1
       - uses: actions/upload-artifact@v4
         if: always()
