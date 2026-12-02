@@ -1,0 +1,17 @@
+tests/test_flows_actions.py::TestActionManagerInterruptions::test_function_action_finishes_when_handler_raises
+tests/test_flows_actions.py::TestActionManagerInterruptions::test_function_action_runs_when_interrupted
+tests/test_flows_actions.py::TestActionManagerInterruptions::test_tts_action_finishes_when_interrupted
+tests/test_flows_actions.py::TestActionManager::test_action_error_handling
+tests/test_flows_actions.py::TestActionManager::test_action_execution_error_handling
+tests/test_flows_actions.py::TestActionManager::test_action_handler_signatures
+tests/test_flows_actions.py::TestActionManager::test_end_conversation_action
+tests/test_flows_actions.py::TestActionManager::test_end_conversation_append_text_to_context
+tests/test_flows_actions.py::TestActionManager::test_end_conversation_with_goodbye
+tests/test_flows_actions.py::TestActionManager::test_function_actions
+tests/test_flows_actions.py::TestActionManager::test_initialization
+tests/test_flows_actions.py::TestActionManager::test_invalid_action
+tests/test_flows_actions.py::TestActionManager::test_multiple_actions
+tests/test_flows_actions.py::TestActionManager::test_none_or_empty_actions
+tests/test_flows_actions.py::TestActionManager::test_register_invalid_handler
+tests/test_flows_actions.py::TestActionManager::test_tts_action
+tests/test_flows_actions.py::TestActionManager::test_tts_action_append_text_to_context

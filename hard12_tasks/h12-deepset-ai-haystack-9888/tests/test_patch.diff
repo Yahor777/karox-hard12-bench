@@ -1,0 +1,467 @@
+diff --git a/test/core/pipeline/test_pipeline_crash_agent_pipeline_snapshot_raised.py b/test/core/pipeline/test_pipeline_crash_agent_pipeline_snapshot_raised.py
+index 814ef2743d5..b6f42f7d905 100644
+--- a/test/core/pipeline/test_pipeline_crash_agent_pipeline_snapshot_raised.py
++++ b/test/core/pipeline/test_pipeline_crash_agent_pipeline_snapshot_raised.py
+@@ -2,22 +2,19 @@
+ #
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-import os
+ from typing import Optional, Union
+ 
+ import pytest
+ 
+ from haystack import Document, Pipeline, component
+ from haystack.components.agents import Agent
+-from haystack.components.generators.chat import OpenAIChatGenerator
+-from haystack.components.generators.utils import print_streaming_chunk
++from haystack.components.tools import ToolInvoker
+ from haystack.components.writers import DocumentWriter
+ from haystack.core.errors import PipelineRuntimeError
+-from haystack.dataclasses import ChatMessage, ToolCall, ToolCallResult
++from haystack.dataclasses import ChatMessage, ToolCall
+ from haystack.document_stores.in_memory import InMemoryDocumentStore
+ from haystack.document_stores.types import DuplicatePolicy
+-from haystack.tools import Toolset
+-from haystack.tools.tool import Tool
++from haystack.tools import Tool, Toolset, create_tool_from_function
+ 
+ 
+ def calculate(expression: str) -> dict:
+@@ -29,150 +26,49 @@ def calculate(expression: str) -> dict:
+         return {"error": str(e)}
+ 
+ 
+-def factorial(n: int) -> dict:
+-    """Calculate the factorial of a number."""
+-    if n < 0:
+-        return {"error": "Factorial is not defined for negative numbers"}
+-    result = 1
+-    for i in range(1, n + 1):
+-        result *= i
+-    return {"result": result}
+-
+-
+ def factorial_failing(n: int) -> dict:
+-    """Calculate the factorial of a number - failing version for testing."""
++    """Calculate the factorial of a number."""
+     raise Exception("Error in factorial tool")  # Simulate a crash in the tool
+ 
+ 
+-calculator_tool = Tool(
+-    name="calculator",
+-    description="Evaluate basic math expressions.",
+-    parameters={
+-        "type": "object",
+-        "properties": {"expression": {"type": "string", "description": "Math expression to evaluate"}},
+-        "required": ["expression"],
+-    },
+-    function=calculate,
+-    outputs_to_state={"calc_result": {"source": "result"}},
++failing_factorial_tool = create_tool_from_function(
++    function=factorial_failing, name="factorial", outputs_to_state={"factorial_result": {"source": "result"}}
++)
++
++calculator_tool = create_tool_from_function(
++    function=calculate, name="calculator", outputs_to_state={"calc_result": {"source": "result"}}
+ )
+ 
+ 
+ @component
+-class FailingChatGenerator:
+-    """A chat generator that raises an exception to simulate a crash."""
++class TestChatGenerator:
++    def __init__(self, fail_on_call: bool):
++        self.fail_on_call = fail_on_call
+ 
++    @component.output_types(replies=list[ChatMessage])
+     def run(self, messages: list[ChatMessage], tools: Optional[Union[list[Tool], Toolset]] = None, **kwargs) -> dict:
+-        raise Exception("Error in chat generator component")  # Simulate a crash in the chat generator
+-
+-    async def run_async(
+-        self, messages: list[ChatMessage], tools: Optional[Union[list[Tool], Toolset]] = None, **kwargs
+-    ) -> dict:
+-        raise Exception("Error in chat generator component")  # Simulate a crash in the chat generator
+-
+-
+-def build_agent_with_failing_chat_generator():
+-    """Build an agent with calculator and factorial tools, using a failing chat generator."""
+-    factorial_tool = Tool(
+-        name="factorial",
+-        description="Calculate the factorial of a number.",
+-        parameters={
+-            "type": "object",
+-            "properties": {"n": {"type": "integer", "description": "Number to calculate the factorial of"}},
+-            "required": ["n"],
+-        },
+-        function=factorial,
+-        outputs_to_state={"factorial_result": {"source": "result"}},
+-    )
+-
+-    agent = Agent(
+-        chat_generator=FailingChatGenerator(),
+-        tools=[calculator_tool, factorial_tool],
+-        exit_conditions=["calculator"],
+-        streaming_callback=print_streaming_chunk,
+-        state_schema={"calc_result": {"type": int}, "factorial_result": {"type": int}},
+-        raise_on_tool_invocation_failure=True,
+-    )
+-
+-    return agent
+-
+-
+-def build_agent_with_failing_tool():
+-    """Build an agent with calculator and failing factorial tools."""
+-    factorial_tool = Tool(
+-        name="factorial",
+-        description="Calculate the factorial of a number.",
+-        parameters={
+-            "type": "object",
+-            "properties": {"n": {"type": "integer", "description": "Number to calculate the factorial of"}},
+-            "required": ["n"],
+-        },
+-        function=factorial_failing,
+-        outputs_to_state={"factorial_result": {"source": "result"}},
+-    )
+-
+-    agent = Agent(
+-        chat_generator=OpenAIChatGenerator(),
+-        tools=[calculator_tool, factorial_tool],
+-        exit_conditions=["calculator"],
+-        streaming_callback=print_streaming_chunk,
+-        state_schema={"calc_result": {"type": int}, "factorial_result": {"type": int}},
+-        raise_on_tool_invocation_failure=True,
+-    )
+-
+-    return agent
++        if self.fail_on_call:
++            # Simulate a crash in the chat generator
++            raise Exception("Error in chat generator component")
++        else:
++            return {
++                "replies": [
++                    ChatMessage.from_assistant(tool_calls=[ToolCall(tool_name="factorial", arguments={"n": 5})])
++                ]
++            }
+ 
+ 
+ @component
+ class ExtractResults:
+-    """Component to extract results from agent responses."""
+-
+     @component.output_types(documents=list[Document])
+     def run(self, responses: list[ChatMessage]) -> dict:
+-        results = []
+-        for msg in responses:
+-            if text := msg.text:
+-                results.append(Document(content=f"{text}"))
+-                continue
+-
+-            # If the message contains ToolCall object extract the tool name, arguments and arguments
+-            if isinstance(msg._content[0], ToolCall):
+-                for tool_call in msg._content:
+-                    tool_name = tool_call.tool_name
+-                    arguments = tool_call.arguments
+-                    results.append(Document(content=f"{tool_name} - Arguments: {arguments}"))
+-
+-            # If the message contains ToolCallResult extract the tool name, arguments and arguments
+-            if isinstance(msg._content[0], ToolCallResult):
+-                for tool_call_result in msg._content:
+-                    tool_name = tool_call_result.origin.tool_name
+-                    result = tool_call_result.result
+-                    results.append(Document(content=f"{tool_name} - Result: {result}"))
+-
+-        return {"documents": results}
+-
+-
+-def build_pipeline_with_failing_chat_generator():
+-    """Build a pipeline with failing chat generator agent, extractor, and document writer."""
+-    doc_store = InMemoryDocumentStore()
+-    doc_writer = DocumentWriter(document_store=doc_store, policy=DuplicatePolicy.SKIP)
+-    agent = build_agent_with_failing_chat_generator()
+-    extractor = ExtractResults()
+-
+-    pipe = Pipeline()
+-    pipe.add_component(instance=agent, name="math_agent")
+-    pipe.add_component(instance=extractor, name="extractor")
+-    pipe.add_component(instance=doc_writer, name="doc_writer")
+-    pipe.connect("math_agent.messages", "extractor.responses")
+-    pipe.connect("extractor.documents", "doc_writer.documents")
+-
+-    return pipe, doc_store
++        return {"documents": [Document(content=resp.text) for resp in responses]}
+ 
+ 
+-def build_pipeline_with_failing_tool():
+-    """Build a pipeline with failing tool agent, extractor, and document writer."""
++def build_pipeline(agent: Agent):
++    """Build a pipeline with the given agent, extractor, and document writer."""
+     doc_store = InMemoryDocumentStore()
+     doc_writer = DocumentWriter(document_store=doc_store, policy=DuplicatePolicy.SKIP)
+-    agent = build_agent_with_failing_tool()
+     extractor = ExtractResults()
+ 
+     pipe = Pipeline()
+@@ -182,24 +78,29 @@ def build_pipeline_with_failing_tool():
+     pipe.connect("math_agent.messages", "extractor.responses")
+     pipe.connect("extractor.documents", "doc_writer.documents")
+ 
+-    return pipe, doc_store
++    return pipe
+ 
+ 
+-@pytest.mark.integration
+ def test_pipeline_with_chat_generator_crash():
+     """Test pipeline crash handling when chat generator fails."""
+-    pipe, doc_store = build_pipeline_with_failing_chat_generator()
++    pipe = build_pipeline(
++        agent=Agent(
++            chat_generator=TestChatGenerator(True), tools=[calculator_tool], state_schema={"calc_result": {"type": int}}
++        )
++    )
+ 
+-    test_data = {
+-        "math_agent": {"messages": [ChatMessage.from_user("What is 7 * (4 + 2)? What is the factorial of 5?")]}
+-    }
++    test_data = {"math_agent": {"messages": [ChatMessage.from_user("What is 7 * (4 + 2)?")]}}
+ 
+     with pytest.raises(PipelineRuntimeError) as exception_info:
+         _ = pipe.run(data=test_data)
+ 
++    assert "Error in chat generator component" in str(exception_info.value)
++    assert exception_info.value.component_name == "chat_generator"
++    assert exception_info.value.component_type == TestChatGenerator
++    assert "math_agent_chat_generator" in exception_info.value.pipeline_snapshot_file_path
++
+     pipeline_snapshot = exception_info.value.pipeline_snapshot
+     assert pipeline_snapshot is not None, "Pipeline snapshot should be captured in the exception"
+-    assert "Error in chat generator component" in str(exception_info.value)
+ 
+     assert pipeline_snapshot.original_input_data is not None
+     assert pipeline_snapshot.ordered_component_names == ["doc_writer", "extractor", "math_agent"]
+@@ -226,14 +127,16 @@ def test_pipeline_with_chat_generator_crash():
+         _ = pipe.run(data={}, pipeline_snapshot=pipeline_snapshot)
+ 
+ 
+-@pytest.mark.integration
+-@pytest.mark.skipif(
+-    not os.environ.get("OPENAI_API_KEY", None),
+-    reason="Export an env var called OPENAI_API_KEY containing the OpenAI API key to run this test.",
+-)
+ def test_pipeline_with_tool_call_crash():
+     """Test pipeline crash handling when a tool call fails."""
+-    pipe, doc_store = build_pipeline_with_failing_tool()
++    pipe = build_pipeline(
++        agent=Agent(
++            chat_generator=TestChatGenerator(False),
++            tools=[calculator_tool, failing_factorial_tool],
++            state_schema={"calc_result": {"type": int}, "factorial_result": {"type": int}},
++            raise_on_tool_invocation_failure=True,
++        )
++    )
+ 
+     test_data = {
+         "math_agent": {"messages": [ChatMessage.from_user("What is 7 * (4 + 2)? What is the factorial of 5?")]}
+@@ -242,9 +145,13 @@ def test_pipeline_with_tool_call_crash():
+     with pytest.raises(PipelineRuntimeError) as exception_info:
+         _ = pipe.run(data=test_data)
+ 
++    assert "Error in factorial tool" in str(exception_info.value), "Exception message should contain tool error"
++    assert exception_info.value.component_name == "tool_invoker"
++    assert exception_info.value.component_type == ToolInvoker
++    assert "math_agent_tool_invoker" in exception_info.value.pipeline_snapshot_file_path
++
+     pipeline_snapshot = exception_info.value.pipeline_snapshot
+     assert pipeline_snapshot is not None, "Pipeline snapshot should be captured in the exception"
+-    assert "Error in factorial tool" in str(exception_info.value), "Exception message should contain tool error"
+ 
+     assert pipeline_snapshot.original_input_data is not None
+     assert pipeline_snapshot.ordered_component_names == ["doc_writer", "extractor", "math_agent"]
+diff --git a/test/core/pipeline/test_pipeline_crash_regular_pipeline_snapshot_is_raised.py b/test/core/pipeline/test_pipeline_crash_regular_pipeline_snapshot_is_raised.py
+index 3844f5783c4..e1b4e646c51 100644
+--- a/test/core/pipeline/test_pipeline_crash_regular_pipeline_snapshot_is_raised.py
++++ b/test/core/pipeline/test_pipeline_crash_regular_pipeline_snapshot_is_raised.py
+@@ -2,139 +2,70 @@
+ #
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-import os
+-from unittest.mock import MagicMock, patch
+-
+ import numpy as np
+ import pytest
+ 
+-from haystack import AsyncPipeline, Document, Pipeline
++from haystack import Document, Pipeline
+ from haystack.components.builders import ChatPromptBuilder
+-from haystack.components.builders.answer_builder import AnswerBuilder
+-from haystack.components.embedders import SentenceTransformersTextEmbedder
+-from haystack.components.generators.chat import OpenAIChatGenerator
+ from haystack.components.joiners import DocumentJoiner
+ from haystack.components.retrievers.in_memory import InMemoryBM25Retriever
+-from haystack.components.writers import DocumentWriter
+ from haystack.core.component import component
+ from haystack.core.errors import PipelineRuntimeError
+ from haystack.dataclasses import ChatMessage
+ from haystack.document_stores.in_memory import InMemoryDocumentStore
+-from haystack.document_stores.types import DuplicatePolicy
+-from haystack.utils.auth import Secret
+-from haystack.utils.misc import _get_output_dir
+ 
+ 
+ def setup_document_store():
+-    """Create and populate a document store with test documents."""
+-    documents = [
+-        Document(content="My name is Jean and I live in Paris.", embedding=[0.1, 0.3, 0.6]),
+-        Document(content="My name is Mark and I live in Berlin.", embedding=[0.2, 0.4, 0.7]),
+-        Document(content="My name is Giorgio and I live in Rome.", embedding=[0.3, 0.5, 0.8]),
+-    ]
+-
++    documents = [Document(content="My name is Jean and I live in Paris.", embedding=[0.1, 0.3, 0.6])]
+     document_store = InMemoryDocumentStore()
+-    doc_writer = DocumentWriter(document_store=document_store, policy=DuplicatePolicy.SKIP)
+-    doc_writer.run(documents=documents)
+-
++    document_store.write_documents(documents)
+     return document_store
+ 
+ 
+-# Create a mock component that returns invalid output (int instead of documents list)
+ @component
+ class InvalidOutputEmbeddingRetriever:
+     @component.output_types(documents=list[Document])
+     def run(self, query_embedding: list[float]):
+-        # Return an int instead of the expected documents list
++        # Return an int instead of the expected dict with 'documents' key
+         # This will cause the pipeline to crash when trying to pass it to the next component
+         return 42
+ 
+ 
+-template = [
+-    ChatMessage.from_system(
+-        "You are a helpful AI assistant. Answer the following question based on the given context information "
+-        "only. If the context is empty or just a '\n' answer with None, example: 'None'."
+-    ),
+-    ChatMessage.from_user(
+-        """
+-        Context:
+-        {% for document in documents %}
+-            {{ document.content }}
+-        {% endfor %}
+-
+-        Question: {{question}}
+-        """
+-    ),
+-]
++@component
++class MockTextEmbedder:
++    @component.output_types(embedding=list[float])
++    def run(self, text: str):
++        embedding = np.ones(384).tolist()  # Mock embedding of size 384
++        return {"embedding": embedding}
+ 
+ 
+ class TestPipelineOutputsRaisedInException:
+-    @pytest.fixture
+-    def mock_sentence_transformers_text_embedder(self):
+-        with patch(
+-            "haystack.components.embedders.sentence_transformers_text_embedder._SentenceTransformersEmbeddingBackendFactory"
+-        ) as mock_text_embedder:
+-            mock_model = MagicMock()
+-            mock_text_embedder.return_value = mock_model
+-
+-            def mock_encode(
+-                texts, batch_size=None, show_progress_bar=None, normalize_embeddings=None, precision=None, **kwargs
+-            ):  # noqa E501
+-                return [np.ones(384).tolist() for _ in texts]
+-
+-            mock_model.encode = mock_encode
+-            embedder = SentenceTransformersTextEmbedder(model="mock-model", progress_bar=False)
+-
+-            def mock_run(text):
+-                if not isinstance(text, str):
+-                    raise TypeError(
+-                        "SentenceTransformersTextEmbedder expects a string as input."
+-                        "In case you want to embed a list of Documents, please use the "
+-                        "SentenceTransformersDocumentEmbedder."
+-                    )
+-
+-                embedding = np.ones(384).tolist()
+-                return {"embedding": embedding}
+-
+-            embedder.run = mock_run
+-            embedder.warm_up()
+-            return embedder
+-
+-    def test_hybrid_rag_pipeline_crash_on_embedding_retriever(
+-        self, mock_sentence_transformers_text_embedder, monkeypatch
+-    ):
+-        monkeypatch.setenv("OPENAI_API_KEY", "test-api-key")
+-
++    def test_hybrid_rag_pipeline_crash_on_embedding_retriever(self):
+         document_store = setup_document_store()
+-        text_embedder = mock_sentence_transformers_text_embedder
+-        invalid_embedding_retriever = InvalidOutputEmbeddingRetriever()
+-        bm25_retriever = InMemoryBM25Retriever(document_store)
+-        document_joiner = DocumentJoiner(join_mode="concatenate")
+ 
+         pipeline = Pipeline()
+-        pipeline.add_component("text_embedder", text_embedder)
+-        pipeline.add_component("embedding_retriever", invalid_embedding_retriever)
+-        pipeline.add_component("bm25_retriever", bm25_retriever)
+-        pipeline.add_component("document_joiner", document_joiner)
++        pipeline.add_component("text_embedder", MockTextEmbedder())
++        pipeline.add_component("embedding_retriever", InvalidOutputEmbeddingRetriever())
++        pipeline.add_component("bm25_retriever", InMemoryBM25Retriever(document_store))
++        pipeline.add_component("document_joiner", DocumentJoiner(join_mode="concatenate"))
+         pipeline.add_component(
+-            "prompt_builder", ChatPromptBuilder(template=template, required_variables=["question", "documents"])
++            "prompt_builder",
++            ChatPromptBuilder(
++                template=[ChatMessage.from_user("Context:\n{{ documents[0].content }}\n\nQuestion: {{question}}\n")],
++                required_variables=["question", "documents"],
++            ),
+         )
+-        pipeline.add_component("llm", OpenAIChatGenerator(api_key=Secret.from_env_var("OPENAI_API_KEY")))
+-        pipeline.add_component("answer_builder", AnswerBuilder())
+ 
+-        pipeline.connect("text_embedder", "embedding_retriever")
+         pipeline.connect("bm25_retriever", "document_joiner")
++        pipeline.connect("text_embedder", "embedding_retriever")
+         pipeline.connect("embedding_retriever", "document_joiner")
+         pipeline.connect("document_joiner.documents", "prompt_builder.documents")
+-        pipeline.connect("prompt_builder", "llm")
+-        pipeline.connect("llm.replies", "answer_builder.replies")
+ 
+         question = "Where does Mark live?"
+         test_data = {
+             "text_embedder": {"text": question},
+             "bm25_retriever": {"query": question},
+             "prompt_builder": {"question": question},
+-            "answer_builder": {"query": question},
+         }
+ 
+         # run pipeline and expect it to crash due to invalid output type
+@@ -147,11 +78,14 @@ def test_hybrid_rag_pipeline_crash_on_embedding_retriever(
+                     "bm25_retriever",
+                     "document_joiner",
+                     "prompt_builder",
+-                    "llm",
+-                    "answer_builder",
+                 },
+             )
+ 
++        assert "Component name: 'embedding_retriever'" in str(exc_info.value)
++        assert exc_info.value.component_name == "embedding_retriever"
++        assert exc_info.value.component_type == InvalidOutputEmbeddingRetriever
++        assert "embedding_retriever" in exc_info.value.pipeline_snapshot_file_path
++
+         pipeline_snapshot = exc_info.value.pipeline_snapshot
+         pipeline_outputs = pipeline_snapshot.pipeline_state.pipeline_outputs
+         assert pipeline_outputs is not None, "Pipeline outputs should be captured in the exception"
+@@ -165,5 +99,3 @@ def test_hybrid_rag_pipeline_crash_on_embedding_retriever(
+         # components after the crash point are not in the outputs
+         assert "document_joiner" not in pipeline_outputs, "Document joiner should not have run due to crash"
+         assert "prompt_builder" not in pipeline_outputs, "Prompt builder should not have run due to crash"
+-        assert "llm" not in pipeline_outputs, "LLM should not have run due to crash"
+-        assert "answer_builder" not in pipeline_outputs, "Answer builder should not have run due to crash"

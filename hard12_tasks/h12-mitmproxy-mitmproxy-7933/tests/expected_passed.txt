@@ -1,0 +1,15 @@
+test/mitmproxy/utils/test_strutils.py::test_is_mostly_bin
+test/mitmproxy/utils/test_strutils.py::test_always_bytes
+test/mitmproxy/utils/test_strutils.py::test_always_str
+test/mitmproxy/utils/test_strutils.py::test_bytes_to_escaped_str
+test/mitmproxy/utils/test_strutils.py::test_clean_hanging_newline
+test/mitmproxy/utils/test_strutils.py::test_cut_after_n_newlines[\nbar-1-\n]
+test/mitmproxy/utils/test_strutils.py::test_cut_after_n_newlines[foo\nbar-100-foo\nbar]
+test/mitmproxy/utils/test_strutils.py::test_cut_after_n_newlines[foo\nbar\nbaz-1-foo\n]
+test/mitmproxy/utils/test_strutils.py::test_cut_after_n_newlines[foo\nbar\nbaz-2-foo\nbar\n]
+test/mitmproxy/utils/test_strutils.py::test_escape_control_characters
+test/mitmproxy/utils/test_strutils.py::test_escape_special_areas
+test/mitmproxy/utils/test_strutils.py::test_escaped_str_to_bytes
+test/mitmproxy/utils/test_strutils.py::test_hexdump
+test/mitmproxy/utils/test_strutils.py::test_is_xml
+test/mitmproxy/utils/test_strutils.py::test_split_special_areas

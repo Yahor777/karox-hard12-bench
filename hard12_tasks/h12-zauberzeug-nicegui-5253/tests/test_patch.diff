@@ -1,0 +1,20 @@
+diff --git a/tests/test_timer.py b/tests/test_timer.py
+index 7e8659da98..6cc7c1b309 100644
+--- a/tests/test_timer.py
++++ b/tests/test_timer.py
+@@ -229,3 +229,15 @@ def page():
+     screen.click('Cancel with current invocation')
+     screen.wait(0.6)
+     assert counter.value == 0
++
++
++def test_error_in_callback(screen: Screen):
++    @ui.page('/')
++    def index():
++        ui.timer(0, lambda: print(1 / 0), once=True)
++
++    app.on_exception(lambda e: ui.notification(f'Exception: {e}'))
++
++    screen.open('/')
++    screen.should_contain('Exception: division by zero')
++    screen.assert_py_logger('ERROR', 'division by zero')

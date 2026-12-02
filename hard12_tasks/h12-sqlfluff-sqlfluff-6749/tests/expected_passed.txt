@@ -1,0 +1,5 @@
+test/rules/std_AM09_test.py::test__rules__std_AM09_eval_short_circuit_on_non_select_segment
+test/rules/std_AM09_test.py::test__rules__std_AM09_missing_order_by
+test/rules/std_AM09_test.py::test__rules__std_AM09_no_limit_or_offset
+test/rules/std_AM09_test.py::test__rules__std_AM09_non_select_statement_integration
+test/rules/std_AM09_test.py::test__rules__std_AM09_with_order_by

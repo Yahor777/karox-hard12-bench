@@ -1,0 +1,5 @@
+tests/test_pyproject.py::test_pyproject_override_multiple_requires
+tests/test_pyproject.py::test_pyproject_preserve_multiple_requires
+tests/test_pyproject.py::test_pyproject_fix
+tests/test_pyproject.py::test_pyproject_no_toml
+tests/test_pyproject.py::test_pyproject_with_toml

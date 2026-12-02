@@ -1,0 +1,2 @@
+tests/test_button.py::test_quasar_colors
+tests/test_button.py::test_enable_disable

@@ -1,0 +1,169 @@
+diff --git a/tests/commands/new/test_build_gui_context.py b/tests/commands/new/test_build_gui_context.py
+index 37ea56654e..89df351779 100644
+--- a/tests/commands/new/test_build_gui_context.py
++++ b/tests/commands/new/test_build_gui_context.py
+@@ -239,7 +239,6 @@ def main():
+ requires = [
+     "toga-web~=0.5.0",
+ ]
+-style_framework = "Shoelace v2.3"
+ """,
+     }
+ 
+diff --git a/tests/platforms/web/static/conftest.py b/tests/platforms/web/static/conftest.py
+index fa2d141534..831f4c82b5 100644
+--- a/tests/platforms/web/static/conftest.py
++++ b/tests/platforms/web/static/conftest.py
+@@ -43,9 +43,9 @@ def first_app_generated(first_app_config, tmp_path):
+ """,
+     )
+ 
+-    # Create the initial briefcase.css with CSS insert markers
++    # Create the initial style.css with CSS insert markers
+     create_file(
+-        bundle_path / "www/static/css/briefcase.css",
++        bundle_path / "www/static/css/style.css",
+         """
+ #pyconsole {
+   display: None;
+diff --git a/tests/platforms/web/static/test_build.py b/tests/platforms/web/static/test_build.py
+index f34b0a6964..b66d3d738f 100644
+--- a/tests/platforms/web/static/test_build.py
++++ b/tests/platforms/web/static/test_build.py
+@@ -202,8 +202,8 @@ def mock_run(*args, **kwargs):
+             + "\n"
+         )
+ 
+-    # briefcase.css has been appended
+-    with (bundle_path / "www/static/css/briefcase.css").open(encoding="utf-8") as f:
++    # style.css has been appended
++    with (bundle_path / "www/static/css/style.css").open(encoding="utf-8") as f:
+         assert (
+             f.read()
+             == "\n".join(
+@@ -364,9 +364,9 @@ def test_build_app_missing_wheel_dir(build_command, first_app_generated, tmp_pat
+     # Pyscript.toml has been written
+     assert (bundle_path / "www/pyscript.toml").exists()
+ 
+-    # briefcase.css has been appended
++    # style.css has been appended
+     # (just check for existence; a full check is done in other tests)
+-    assert (bundle_path / "www/static/css/briefcase.css").exists()
++    assert (bundle_path / "www/static/css/style.css").exists()
+ 
+ 
+ def test_build_app_no_requirements(build_command, first_app_generated, tmp_path):
+@@ -456,8 +456,8 @@ def mock_run(*args, **kwargs):
+             ],
+         }
+ 
+-    # briefcase.css has been appended
+-    with (bundle_path / "www/static/css/briefcase.css").open(encoding="utf-8") as f:
++    # style.css has been appended
++    with (bundle_path / "www/static/css/style.css").open(encoding="utf-8") as f:
+         assert (
+             f.read()
+             == "\n".join(
+diff --git a/tests/platforms/web/static/test_build__handle_legacy_css.py b/tests/platforms/web/static/test_build__handle_legacy_css.py
+index e1fa4a6528..1d5717a15e 100644
+--- a/tests/platforms/web/static/test_build__handle_legacy_css.py
++++ b/tests/platforms/web/static/test_build__handle_legacy_css.py
+@@ -35,7 +35,7 @@ def test_handle_legacy_css_warn_and_append(
+             inserts=inserts,
+         )
+         # Pre-seed same contrib key to force append on second call
+-        target_map = inserts.setdefault("static/css/briefcase.css", {}).setdefault(
++        target_map = inserts.setdefault("static/css/style.css", {}).setdefault(
+             "css", {}
+         )
+         key = "pkg 1.0 (legacy static CSS: one.css)"
+@@ -56,7 +56,7 @@ def test_handle_legacy_css_warn_and_append(
+     )
+ 
+     # Content appended
+-    out = inserts["static/css/briefcase.css"]["css"][key]
++    out = inserts["static/css/style.css"]["css"][key]
+     assert "h1 { x:1; }" in out
+     assert "/*extra*/" in out
+ 
+diff --git a/tests/platforms/web/static/test_build__process_wheel.py b/tests/platforms/web/static/test_build__process_wheel.py
+index af135e1f14..61a1535f28 100644
+--- a/tests/platforms/web/static/test_build__process_wheel.py
++++ b/tests/platforms/web/static/test_build__process_wheel.py
+@@ -46,9 +46,9 @@ def test_process_wheel(build_command, tmp_path):
+     inserts = {}
+     build_command._process_wheel(wheelfile=wheel_filename, inserts=inserts)
+ 
+-    # Legacy CSS should be collected into the briefcase.css "css" insert slot
++    # Legacy CSS should be collected into the style.css "css" insert slot
+     assert inserts == {
+-        "static/css/briefcase.css": {
++        "static/css/style.css": {
+             "css": {
+                 "dummy 1.2.3 (legacy static CSS: first.css)": (
+                     "span {\n  font-color: red;\n  font-size: larger\n}\n"
+@@ -92,7 +92,7 @@ def test_process_wheel_deploy_inserts(build_command, tmp_path):
+         extra_content=[
+             ("dummy/deploy/inserts/index.html~header", "<script>alert('hi')</script>"),
+             (
+-                "dummy/deploy/inserts/static/css/briefcase.css~CSS",
++                "dummy/deploy/inserts/static/css/style.css~CSS",
+                 "body { margin: 0; }",
+             ),
+         ],
+@@ -108,9 +108,9 @@ def test_process_wheel_deploy_inserts(build_command, tmp_path):
+     assert any("<script>" in v for v in contribs.values())
+ 
+     # The CSS insert exists
+-    assert "static/css/briefcase.css" in inserts
+-    assert "CSS" in inserts["static/css/briefcase.css"]
+-    css_contribs = inserts["static/css/briefcase.css"]["CSS"]
++    assert "static/css/style.css" in inserts
++    assert "CSS" in inserts["static/css/style.css"]
++    css_contribs = inserts["static/css/style.css"]["CSS"]
+     assert any("body { margin: 0; }" in v for v in css_contribs.values())
+ 
+ 
+diff --git a/tests/platforms/web/static/test_create.py b/tests/platforms/web/static/test_create.py
+index de784c8597..fd44f3e4c2 100644
+--- a/tests/platforms/web/static/test_create.py
++++ b/tests/platforms/web/static/test_create.py
+@@ -20,25 +20,3 @@ def test_unsupported_host_os(create_command, host_os):
+ 
+     with pytest.raises(UnsupportedHostError, match="This command is not supported on"):
+         create_command()
+-
+-
+-def test_output_format_template_context_with_style_framework(
+-    create_command, first_app_config
+-):
+-    """If the app defines a style framework, it is included in the template context."""
+-    first_app_config.style_framework = "Souperstyler v1.2"
+-
+-    assert create_command.output_format_template_context(first_app_config) == {
+-        "style_framework": "Souperstyler v1.2",
+-    }
+-
+-
+-def test_output_format_template_context_without_style_framework(
+-    create_command,
+-    first_app_config,
+-):
+-    """If the app doesn't define a style framework, the template context still has an
+-    entry."""
+-    assert create_command.output_format_template_context(first_app_config) == {
+-        "style_framework": "None",
+-    }
+diff --git a/tests/platforms/web/static/test_package.py b/tests/platforms/web/static/test_package.py
+index 66aab995e4..813ad4b8ed 100644
+--- a/tests/platforms/web/static/test_package.py
++++ b/tests/platforms/web/static/test_package.py
+@@ -38,7 +38,7 @@ def test_package_app(package_command, first_app_built, tmp_path):
+             "index.html",
+             "static/",
+             "static/css/",
+-            "static/css/briefcase.css",
++            "static/css/style.css",
+             "static/wheels/",
+             "static/wheels/dummy-1.2.3-py3-none-any.whl",
+         ]

@@ -1,0 +1,107 @@
+diff --git a/tests/application/test_app_provider.py b/tests/application/test_app_provider.py
+new file mode 100644
+index 00000000000..16f50c6c109
+--- /dev/null
++++ b/tests/application/test_app_provider.py
+@@ -0,0 +1,55 @@
++from collections.abc import AsyncGenerator
++from contextlib import asynccontextmanager
++from typing import Annotated, Any, NewType
++from unittest.mock import MagicMock
++
++import pytest
++from fast_depends import Depends, Provider
++
++from faststream import FastStream
++from faststream.nats import NatsBroker
++
++HOOKS = ("on_startup", "after_startup", "on_shutdown", "after_shutdown")
++
++
++@pytest.mark.asyncio()
++@pytest.mark.parametrize("hook_name", HOOKS)
++async def test_lifecycle_hook_uses_app_dependency_provider(
++    hook_name: str, mock: MagicMock
++) -> None:
++    provider = Provider()
++    app = FastStream(NatsBroker(), provider=provider)
++
++    Dep = NewType("Dep", object)
++    received: list[Any] = []
++
++    async def hook(dep: Annotated[Dep, Depends(Dep)]) -> None:
++        received.append(dep)
++
++    getattr(app, hook_name)(hook)
++
++    with provider.scope(Dep, lambda: mock):
++        for func in getattr(app, f"_{hook_name}_calling"):
++            await func()
++
++    assert received == [mock]
++
++
++@pytest.mark.asyncio()
++async def test_lifespan_uses_app_dependency_provider(mock: MagicMock) -> None:
++    provider = Provider()
++    Dep = NewType("Dep", object)
++    received: list[Any] = []
++
++    @asynccontextmanager
++    async def lifespan(dep: Annotated[Dep, Depends(Dep)]) -> AsyncGenerator[None, None]:
++        received.append(dep)
++        yield
++
++    app = FastStream(NatsBroker(), provider=provider, lifespan=lifespan)
++
++    with provider.scope(Dep, lambda: mock):
++        async with app.lifespan_context():
++            pass
++
++    assert received == [mock]
+diff --git a/tests/asgi/test_app.py b/tests/asgi/test_app.py
+index 91cca8a9abe..27a6a1431d4 100644
+--- a/tests/asgi/test_app.py
++++ b/tests/asgi/test_app.py
+@@ -8,11 +8,11 @@
+ """
+ 
+ from collections.abc import Callable
+-from typing import Any
++from typing import Annotated, Any, NewType
+ from unittest.mock import MagicMock
+ 
+ import pytest
+-from fast_depends import Depends
++from fast_depends import Depends, Provider
+ from starlette.testclient import TestClient
+ from starlette.websockets import WebSocketDisconnect
+ 
+@@ -187,6 +187,27 @@ async def some_handler(string: str = Depends(get_string)) -> AsgiResponse:
+     assert response.text == "test"
+ 
+ 
++def test_handler_uses_app_dependency_provider() -> None:
++    """ASGI handlers resolve dependencies from the app's provider."""
++    provider = Provider()
++    Dep = NewType("Dep", str)
++    seen: list[str] = []
++
++    @get
++    async def handle(dep: Annotated[Dep, Depends(Dep)]) -> AsgiResponse:
++        seen.append(dep)
++        return AsgiResponse(b"ok")
++
++    app = AsgiFastStream(provider=provider, asgi_routes=[("/dep", handle)])
++
++    with provider.scope(Dep, lambda: "mock dep"):
++        client = TestClient(app)
++        response = client.get("/dep")
++
++    assert response.status_code == 200
++    assert seen == ["mock dep"]
++
++
+ @pytest.mark.parametrize(
+     "dependency",
+     (

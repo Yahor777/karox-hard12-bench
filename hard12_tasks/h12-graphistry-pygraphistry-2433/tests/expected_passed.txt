@@ -1,0 +1,4 @@
+graphistry/tests/compute/gfql/cypher/test_one_hop_properties_2396.py::test_one_hop_alias_properties_are_alias_scoped[pandas-MATCH
+graphistry/tests/compute/gfql/cypher/test_one_hop_properties_2396.py::test_one_hop_edge_properties_match_anonymous_form_with_edge_id[pandas]
+graphistry/tests/compute/gfql/cypher/test_one_hop_properties_2396.py::test_one_hop_node_alias_matching_edge_id_preserves_edge_id[pandas]
+graphistry/tests/compute/gfql/cypher/test_one_hop_properties_2396.py::test_one_hop_shared_property_name_stays_alias_scoped[pandas]

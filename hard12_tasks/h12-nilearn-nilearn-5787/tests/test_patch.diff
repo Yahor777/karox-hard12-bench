@@ -1,0 +1,1057 @@
+diff --git a/nilearn/connectome/tests/test_connectivity_matrices.py b/nilearn/connectome/tests/test_connectivity_matrices.py
+index 7114ad5dc80..f8bafb9c1d4 100644
+--- a/nilearn/connectome/tests/test_connectivity_matrices.py
++++ b/nilearn/connectome/tests/test_connectivity_matrices.py
+@@ -92,6 +92,7 @@ def test_check_estimator_sklearn_2(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/connectome/tests/test_group_sparse_cov.py b/nilearn/connectome/tests/test_group_sparse_cov.py
+index 0a4ebb9337b..5b7622e32e1 100644
+--- a/nilearn/connectome/tests/test_group_sparse_cov.py
++++ b/nilearn/connectome/tests/test_group_sparse_cov.py
+@@ -52,6 +52,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/datasets/tests/test_atlas.py b/nilearn/datasets/tests/test_atlas.py
+index 1a5ce841239..b9ea64c19b7 100644
+--- a/nilearn/datasets/tests/test_atlas.py
++++ b/nilearn/datasets/tests/test_atlas.py
+@@ -698,7 +698,7 @@ def _get_small_fake_talairach():
+     return serialize_niimg(img, gzipped=False)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_fetch_atlas_talairach(tmp_path, request_mocker):
+     request_mocker.url_mapping["*talairach.nii"] = _get_small_fake_talairach()
+     level_values = np.ones((81, 3)) * [0, 1, 2]
+diff --git a/nilearn/decoding/tests/test_decoder.py b/nilearn/decoding/tests/test_decoder.py
+index 14d78ff6054..5bcea009ed7 100644
+--- a/nilearn/decoding/tests/test_decoder.py
++++ b/nilearn/decoding/tests/test_decoder.py
+@@ -120,7 +120,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+@@ -1183,7 +1183,7 @@ def test_decoder_tags_regression():
+ 
+ 
+ @ignore_warnings
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_decoder_strings_filepaths_input(
+     tiny_binary_classification_data, tmp_path
+ ):
+@@ -1372,7 +1372,7 @@ def test_frem_decoder_fit_surface(
+ 
+ 
+ @ignore_warnings
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "classifier_penalty",
+     ["svc_l1", "svc_l2", "logistic_l1", "logistic_l2", "ridge_classifier"],
+diff --git a/nilearn/decoding/tests/test_space_net.py b/nilearn/decoding/tests/test_space_net.py
+index 047eba3f4c3..d9b9298fe47 100644
+--- a/nilearn/decoding/tests/test_space_net.py
++++ b/nilearn/decoding/tests/test_space_net.py
+@@ -82,7 +82,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/decomposition/tests/test_base.py b/nilearn/decomposition/tests/test_base.py
+index 143233d3390..c8607a4b53f 100644
+--- a/nilearn/decomposition/tests/test_base.py
++++ b/nilearn/decomposition/tests/test_base.py
+@@ -40,7 +40,7 @@ def test_fast_svd(n_features):
+     )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ @pytest.mark.parametrize(
+     "n_components,reduction_ratio,expected_shape_0",
+diff --git a/nilearn/decomposition/tests/test_canica.py b/nilearn/decomposition/tests/test_canica.py
+index 0c1598cb1f8..e276071bb94 100644
+--- a/nilearn/decomposition/tests/test_canica.py
++++ b/nilearn/decomposition/tests/test_canica.py
+@@ -28,7 +28,7 @@ def test_threshold_bound_error(canica_data_single_img):
+         canica.fit(canica_data_single_img)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ def test_percentile_range(rng, canica_data_single_img):
+     """Test that a warning is given when thresholds are stressed."""
+@@ -86,7 +86,7 @@ def test_canica_square_img(
+     assert_array_almost_equal(K_abs, 0, 1)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ def test_component_sign(canica_data, data_type):
+     """Check sign of extracted components.
+diff --git a/nilearn/decomposition/tests/test_decomposition_estimators.py b/nilearn/decomposition/tests/test_decomposition_estimators.py
+index b386078d4f1..5e4bb373469 100644
+--- a/nilearn/decomposition/tests/test_decomposition_estimators.py
++++ b/nilearn/decomposition/tests/test_decomposition_estimators.py
+@@ -57,6 +57,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+@@ -166,7 +167,7 @@ def test_masker_attributes_with_fit_masker(
+     check_decomposition_estimator(est, data_type)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ def test_transform(
+@@ -200,7 +201,7 @@ def test_transform(
+     est.inverse_transform(signals)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ def test_transform_confounds(
+@@ -403,7 +404,7 @@ def test_single_subject_score(canica_data_single_img, data_type, estimator):
+     assert np.all(scores >= 0)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
+ @pytest.mark.parametrize("data_type", ["nifti"])
+ def test_single_subject_file(
+@@ -446,7 +447,7 @@ def test_single_subject_file(
+     est.transform(tmp_file)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("estimator", [CanICA, DictLearning])
+ @pytest.mark.parametrize("data_type", ["nifti"])
+ @pytest.mark.parametrize("n_subjects", [1, 3])
+diff --git a/nilearn/decomposition/tests/test_dict_learning.py b/nilearn/decomposition/tests/test_dict_learning.py
+index 6e0b071a6e3..162225e24fb 100644
+--- a/nilearn/decomposition/tests/test_dict_learning.py
++++ b/nilearn/decomposition/tests/test_dict_learning.py
+@@ -11,7 +11,7 @@
+ from nilearn.surface.surface import get_data as get_surface_data
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ @pytest.mark.parametrize("n_epochs", [1, 2, 10])
+ def test_check_values_epoch_argument_smoke(
+@@ -43,7 +43,7 @@ def test_check_values_epoch_argument_smoke(
+     check_decomposition_estimator(dict_learning, data_type)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti"])
+ def test_dict_learning(
+     decomposition_mask_img, canica_components, canica_data, data_type
+diff --git a/nilearn/decomposition/tests/test_multi_pca.py b/nilearn/decomposition/tests/test_multi_pca.py
+index 988aa83cdcb..cccc5f86f22 100644
+--- a/nilearn/decomposition/tests/test_multi_pca.py
++++ b/nilearn/decomposition/tests/test_multi_pca.py
+@@ -16,7 +16,7 @@
+ from nilearn.maskers import NiftiMasker, SurfaceMasker
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ @pytest.mark.parametrize("length", [1, 2])
+ def test_multi_pca(
+@@ -55,7 +55,7 @@ def test_multi_pca(
+         assert_array_almost_equal(components1, components2)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("data_type", ["nifti", "surface"])
+ def test_multi_pca_with_masker_without_cca_smoke(
+     data_type,
+diff --git a/nilearn/glm/tests/test_first_level.py b/nilearn/glm/tests/test_first_level.py
+index f9f1f508dd4..be254a066e4 100644
+--- a/nilearn/glm/tests/test_first_level.py
++++ b/nilearn/glm/tests/test_first_level.py
+@@ -92,6 +92,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+@@ -161,7 +162,7 @@ def test_glm_fit_valid_mask_img(shape_4d_default):
+     assert isinstance(z1, Nifti1Image)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_explicit_fixed_effects(shape_3d_default):
+     """Test the fixed effects performed manually/explicitly."""
+     shapes, rk = [(*shape_3d_default, 4), (*shape_3d_default, 5)], 3
+@@ -221,7 +222,7 @@ def test_explicit_fixed_effects(shape_3d_default):
+         compute_fixed_effects(contrasts, variance, mask, dofs=[100])
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_explicit_fixed_effects_without_mask(shape_3d_default):
+     """Test the fixed effects performed manually/explicitly with no mask."""
+     shapes, rk = [(*shape_3d_default, 4), (*shape_3d_default, 5)], 3
+diff --git a/nilearn/glm/tests/test_second_level.py b/nilearn/glm/tests/test_second_level.py
+index dad3e25b6f9..c209b1047e8 100644
+--- a/nilearn/glm/tests/test_second_level.py
++++ b/nilearn/glm/tests/test_second_level.py
+@@ -78,6 +78,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+@@ -113,6 +114,7 @@ def fake_fmri_data(shape=SHAPE):
+     return fmri_data[0], mask
+ 
+ 
++@pytest.mark.slow
+ def test_non_parametric_inference_with_flm_objects(shape_3d_default):
+     """See https://github.com/nilearn/nilearn/issues/3579 ."""
+     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
+@@ -219,7 +221,7 @@ def test_process_second_level_input_as_firstlevelmodels(
+     assert sample_map.shape == shape_4d_default[:3]
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_check_affine_first_level_models(
+     affine_eye, shape_4d_default, n_subjects
+ ):
+@@ -257,6 +259,7 @@ def test_check_affine_first_level_models(
+         )
+ 
+ 
++@pytest.mark.slow
+ def test_check_shape_first_level_models(shape_4d_default, n_subjects):
+     """Check all FirstLevelModel have the same shape."""
+     mask, fmri_data, design_matrices = generate_fake_fmri_data_and_design(
+@@ -581,7 +584,7 @@ def test_warning_overriding_with_masker_parameter(n_subjects):
+         SecondLevelModel(mask_img=masker, verbose=1).fit(Y, design_matrix=X)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_high_level_non_parametric_inference_with_paths(tmp_path, n_subjects):
+     mask_file, fmri_files, _ = write_fake_fmri_data_and_design(
+         (SHAPE,), file_path=tmp_path
+@@ -1039,7 +1042,7 @@ def test_non_parametric_inference_permutation_computation(n_subjects):
+     assert get_data(neg_log_pvals_img).shape == SHAPE[:3]
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_non_parametric_inference_tfce(n_subjects):
+     """Test non-parametric inference with TFCE inference."""
+     shapes = [SHAPE] * n_subjects
+@@ -1064,7 +1067,7 @@ def test_non_parametric_inference_tfce(n_subjects):
+     assert get_data(out["logp_max_tfce"]).shape == shapes[0][:3]
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_non_parametric_inference_cluster_level(n_subjects):
+     """Test non-parametric inference with cluster-level inference."""
+     func_img, mask = fake_fmri_data()
+@@ -1091,7 +1094,7 @@ def test_non_parametric_inference_cluster_level(n_subjects):
+     assert get_data(out["logp_max_t"]).shape == SHAPE[:3]
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_non_parametric_inference_cluster_level_with_covariates(
+     shape_3d_default, rng, n_subjects
+ ):
+@@ -1144,7 +1147,7 @@ def test_non_parametric_inference_cluster_level_with_covariates(
+     assert logp_unc_cluster_sizes == logp_max_cluster_sizes
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_non_parametric_inference_cluster_level_with_single_covariates(
+     shape_3d_default, rng, n_subjects
+ ):
+@@ -1173,7 +1176,7 @@ def test_non_parametric_inference_cluster_level_with_single_covariates(
+     )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_second_level_contrast_computation_smoke(n_subjects):
+     """Smoke test for different contrasts in fixed effects."""
+     func_img, mask = fake_fmri_data()
+@@ -1194,7 +1197,7 @@ def test_second_level_contrast_computation_smoke(n_subjects):
+     model.compute_contrast()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "output_type",
+     [
+@@ -1231,7 +1234,7 @@ def test_second_level_contrast_computation_all(output_type, n_subjects):
+     )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_second_level_contrast_computation_errors(rng, n_subjects):
+     func_img, mask = fake_fmri_data()
+ 
+@@ -1308,7 +1311,7 @@ def test_second_level_f_contrast_length_errors(n_subjects):
+         model.compute_contrast(second_level_contrast=np.eye(2))
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("second_level_contrast", [None, "intercept", [1]])
+ def test_non_parametric_inference_contrast_computation(
+     second_level_contrast, n_subjects
+@@ -1398,6 +1401,7 @@ def test_non_parametric_inference_contrast_computation_errors(rng, n_subjects):
+         )
+ 
+ 
++@pytest.mark.slow
+ def test_second_level_contrast_computation_with_memory_caching(n_subjects):
+     func_img, mask = fake_fmri_data()
+ 
+diff --git a/nilearn/glm/tests/test_thresholding.py b/nilearn/glm/tests/test_thresholding.py
+index 6dd6cafddb9..5cb8f95766f 100644
+--- a/nilearn/glm/tests/test_thresholding.py
++++ b/nilearn/glm/tests/test_thresholding.py
+@@ -129,7 +129,7 @@ def test_threshold_stats_img_no_height_control(
+     assert th_map is None
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_threshold_stats_img(data_norm_isf, img_3d_ones_eye, affine_eye):
+     data = data_norm_isf
+     data[2:4, 5:7, 6:8] = 5.0
+diff --git a/nilearn/image/tests/test_image.py b/nilearn/image/tests/test_image.py
+index c91c2c07c2d..513e6f7e4a2 100644
+--- a/nilearn/image/tests/test_image.py
++++ b/nilearn/image/tests/test_image.py
+@@ -660,7 +660,7 @@ def test_iter_img_3d_imag_error(affine_eye):
+         iter_img(img_3d)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_iter_img(tmp_path):
+     img_4d, _ = generate_fake_fmri(affine=NON_EYE_AFFINE)
+ 
+diff --git a/nilearn/interfaces/fmriprep/tests/test_load_confounds.py b/nilearn/interfaces/fmriprep/tests/test_load_confounds.py
+index d70929b8ccf..899b133fc7f 100644
+--- a/nilearn/interfaces/fmriprep/tests/test_load_confounds.py
++++ b/nilearn/interfaces/fmriprep/tests/test_load_confounds.py
+@@ -243,7 +243,7 @@ def test_nilearn_standardize_false(tmp_path):
+     assert np.mean(tseries_std > 0.9)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.filterwarnings("ignore")
+ @pytest.mark.parametrize("standardize_signal", ["zscore", "psc"])
+ @pytest.mark.parametrize(
+diff --git a/nilearn/interfaces/tests/test_bids.py b/nilearn/interfaces/tests/test_bids.py
+index 59cdadd95e4..af6dedbccd4 100644
+--- a/nilearn/interfaces/tests/test_bids.py
++++ b/nilearn/interfaces/tests/test_bids.py
+@@ -393,7 +393,7 @@ def test_parse_bids_filename():
+     assert file_dict["entities"] == entities
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "prefix", ["sub-01_ses-01_task-nback", "sub-01_task-nback", "task-nback"]
+ )
+@@ -459,7 +459,7 @@ def test_save_glm_to_bids(tmp_path_factory, prefix):
+         assert (tmpdir / sub_prefix / f"{prefix}_{fname}").exists()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_save_glm_to_bids_serialize_affine(tmp_path):
+     """Test that affines are turned into a serializable type.
+ 
+@@ -562,7 +562,7 @@ def test_save_glm_to_bids_errors(
+         )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "prefix", ["sub-01_ses-01_task-nback", "sub-01_task-nback_", 1]
+ )
+@@ -634,7 +634,7 @@ def test_save_glm_to_bids_contrast_definitions(
+         assert (tmpdir / sub_prefix / f"{prefix}{fname}").exists()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("prefix", ["task-nback"])
+ def test_save_glm_to_bids_second_level(tmp_path_factory, prefix):
+     """Test save_glm_to_bids on a SecondLevelModel.
+@@ -702,7 +702,7 @@ def test_save_glm_to_bids_second_level(tmp_path_factory, prefix):
+         assert (tmpdir / "group" / f"{prefix}_{fname}").exists()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_save_glm_to_bids_glm_report_no_contrast(two_runs_model, tmp_path):
+     """Run generate_report with no contrasts after save_glm_to_bids.
+ 
+@@ -752,7 +752,7 @@ def test_save_glm_to_bids_glm_report_no_contrast(two_runs_model, tmp_path):
+         assert f'src="{file}"' not in report.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_save_glm_to_bids_glm_report_new_contrast(two_runs_model, tmp_path):
+     """Run generate_report after save_glm_to_bids with different contrasts.
+ 
+@@ -784,7 +784,7 @@ def test_save_glm_to_bids_glm_report_new_contrast(two_runs_model, tmp_path):
+         assert file not in report.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_save_glm_to_bids_infer_filenames(tmp_path):
+     """Check that output filenames can be inferred from BIDS input."""
+     n_sub = 1
+@@ -859,7 +859,7 @@ def test_save_glm_to_bids_infer_filenames(tmp_path):
+         assert key in metadata
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_save_glm_to_bids_surface_prefix_override(tmp_path):
+     """Save surface GLM results to disk with prefix."""
+     n_sub = 1
+@@ -935,7 +935,7 @@ def test_save_glm_to_bids_surface_prefix_override(tmp_path):
+         ).exists()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("prefix", ["", "sub-01", "foo_"])
+ def test_save_glm_to_bids_infer_filenames_override(tmp_path, prefix):
+     """Check that output filenames is not inferred when prefix is passed."""
+diff --git a/nilearn/maskers/tests/test_multi_nifti_labels_masker.py b/nilearn/maskers/tests/test_multi_nifti_labels_masker.py
+index f3ae89701d4..a81d624bf49 100644
+--- a/nilearn/maskers/tests/test_multi_nifti_labels_masker.py
++++ b/nilearn/maskers/tests/test_multi_nifti_labels_masker.py
+@@ -52,7 +52,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(
+@@ -66,7 +66,7 @@ def test_check_estimator_nilearn(estimator, check, name):  # noqa: ARG001
+     check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_multi_nifti_labels_masker(
+     affine_eye, n_regions, shape_3d_default, length, img_labels
+ ):
+@@ -348,7 +348,7 @@ def test_multi_nifti_labels_masker_atlas_data_different_fov(
+     assert_array_equal(masker.labels_img_.affine, affine2)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_multi_nifti_labels_masker_resampling_target():
+     """Test labels masker with resampling target in 'data', 'labels'.
+ 
+diff --git a/nilearn/maskers/tests/test_multi_nifti_maps_masker.py b/nilearn/maskers/tests/test_multi_nifti_maps_masker.py
+index d7fd121db0b..8ca56d0d1e3 100644
+--- a/nilearn/maskers/tests/test_multi_nifti_maps_masker.py
++++ b/nilearn/maskers/tests/test_multi_nifti_maps_masker.py
+@@ -52,7 +52,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(
+@@ -68,7 +68,7 @@ def test_check_estimator_nilearn(estimator, check, name):  # noqa: ARG001
+     check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_multi_nifti_maps_masker(
+     affine_eye, length, n_regions, shape_3d_default, img_maps
+ ):
+@@ -249,7 +249,7 @@ def test_multi_nifti_maps_masker_resampling_error(
+         masker.fit()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_multi_nifti_maps_masker_resampling_to_mask(
+     shape_mask,
+     affine_eye,
+diff --git a/nilearn/maskers/tests/test_multi_nifti_masker.py b/nilearn/maskers/tests/test_multi_nifti_masker.py
+index 18552a85df7..64a0ef2f47a 100644
+--- a/nilearn/maskers/tests/test_multi_nifti_masker.py
++++ b/nilearn/maskers/tests/test_multi_nifti_masker.py
+@@ -50,7 +50,7 @@ def test_check_estimator_sklearn(estimator, check):
+ 
+ 
+ # check_multi_masker_transformer_high_variance_confounds is slow
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_multi_surface_labels_masker.py b/nilearn/maskers/tests/test_multi_surface_labels_masker.py
+index 762de946792..703380f0b79 100644
+--- a/nilearn/maskers/tests/test_multi_surface_labels_masker.py
++++ b/nilearn/maskers/tests/test_multi_surface_labels_masker.py
+@@ -42,6 +42,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_multi_surface_maps_masker.py b/nilearn/maskers/tests/test_multi_surface_maps_masker.py
+index cb105cc2f32..4e37abd816e 100644
+--- a/nilearn/maskers/tests/test_multi_surface_maps_masker.py
++++ b/nilearn/maskers/tests/test_multi_surface_maps_masker.py
+@@ -42,6 +42,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_multi_surface_masker.py b/nilearn/maskers/tests/test_multi_surface_masker.py
+index b7b1d92d95f..7d337fd622b 100644
+--- a/nilearn/maskers/tests/test_multi_surface_masker.py
++++ b/nilearn/maskers/tests/test_multi_surface_masker.py
+@@ -41,6 +41,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_nifti_labels_masker.py b/nilearn/maskers/tests/test_nifti_labels_masker.py
+index 697a7d69e0d..32af74c478f 100644
+--- a/nilearn/maskers/tests/test_nifti_labels_masker.py
++++ b/nilearn/maskers/tests/test_nifti_labels_masker.py
+@@ -60,7 +60,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(
+diff --git a/nilearn/maskers/tests/test_nifti_maps_masker.py b/nilearn/maskers/tests/test_nifti_maps_masker.py
+index e5a95c8748a..518a77d4318 100644
+--- a/nilearn/maskers/tests/test_nifti_maps_masker.py
++++ b/nilearn/maskers/tests/test_nifti_maps_masker.py
+@@ -62,7 +62,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(
+diff --git a/nilearn/maskers/tests/test_nifti_masker.py b/nilearn/maskers/tests/test_nifti_masker.py
+index 32d90f1fdc7..d51c936a21b 100644
+--- a/nilearn/maskers/tests/test_nifti_masker.py
++++ b/nilearn/maskers/tests/test_nifti_masker.py
+@@ -58,7 +58,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+@@ -198,7 +198,7 @@ def test_matrix_orientation():
+     np.testing.assert_array_almost_equal(get_data(recovered), get_data(fmri))
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_mask_4d(shape_3d_default, affine_eye):
+     """Test performance with 4D data."""
+     # Dummy mask
+@@ -371,7 +371,7 @@ def test_compute_brain_mask_empty_mask_error(strategy):
+         masker.fit(img)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "strategy",
+     [f"{p}-template" for p in ["whole-brain", "gm", "wm"]],
+diff --git a/nilearn/maskers/tests/test_nifti_spheres_masker.py b/nilearn/maskers/tests/test_nifti_spheres_masker.py
+index fc6be1a3d75..e0e719fdbda 100644
+--- a/nilearn/maskers/tests/test_nifti_spheres_masker.py
++++ b/nilearn/maskers/tests/test_nifti_spheres_masker.py
+@@ -47,7 +47,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_surface_labels_masker.py b/nilearn/maskers/tests/test_surface_labels_masker.py
+index 7b492837e7e..c0c803174cd 100644
+--- a/nilearn/maskers/tests/test_surface_labels_masker.py
++++ b/nilearn/maskers/tests/test_surface_labels_masker.py
+@@ -46,6 +46,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_surface_maps_masker.py b/nilearn/maskers/tests/test_surface_maps_masker.py
+index b215fe38620..0939a4856a0 100644
+--- a/nilearn/maskers/tests/test_surface_maps_masker.py
++++ b/nilearn/maskers/tests/test_surface_maps_masker.py
+@@ -44,6 +44,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/maskers/tests/test_surface_masker.py b/nilearn/maskers/tests/test_surface_masker.py
+index a1cc73ea9c0..0ac4287d8a5 100644
+--- a/nilearn/maskers/tests/test_surface_masker.py
++++ b/nilearn/maskers/tests/test_surface_masker.py
+@@ -47,6 +47,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/mass_univariate/tests/test_permuted_least_squares.py b/nilearn/mass_univariate/tests/test_permuted_least_squares.py
+index d70fb369db6..3debfbb65ff 100644
+--- a/nilearn/mass_univariate/tests/test_permuted_least_squares.py
++++ b/nilearn/mass_univariate/tests/test_permuted_least_squares.py
+@@ -222,7 +222,7 @@ def check_ktest_p_values_distribution_and_mse(all_kstest_pvals, all_mse):
+     assert_array_less(np.diff(all_mse.mean(1)), 0)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("model_intercept", [True, False])
+ def test_permuted_ols_check_h0_noeffect_labelswap_centered(model_intercept):
+     """Check distributions of permutations when tested vars are centered."""
+@@ -240,7 +240,7 @@ def test_permuted_ols_check_h0_noeffect_labelswap_centered(model_intercept):
+     check_ktest_p_values_distribution_and_mse(all_kstest_pvals, all_mse)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_permuted_ols_check_h0_noeffect_labelswap_uncentered():
+     """Check distributions of permutations when tested vars are uncentered."""
+     # create dummy design with no effect
+@@ -256,7 +256,7 @@ def test_permuted_ols_check_h0_noeffect_labelswap_uncentered():
+     check_ktest_p_values_distribution_and_mse(all_kstest_pvals, all_mse)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_permuted_ols_check_h0_noeffect_signswap():
+     """Check that h0 is close to the theoretical distribution \
+     for permuted OLS with sign swap.
+diff --git a/nilearn/plotting/surface/tests/test_surf_plotting.py b/nilearn/plotting/surface/tests/test_surf_plotting.py
+index 2d58d29f8f1..a97f0c241c3 100644
+--- a/nilearn/plotting/surface/tests/test_surf_plotting.py
++++ b/nilearn/plotting/surface/tests/test_surf_plotting.py
+@@ -112,7 +112,7 @@ def test_plot_surf_engine_error_plotly_not_installed(in_memory_mesh):
+         plot_surf(in_memory_mesh, engine="plotly")
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_plot_surf(plt, engine, tmp_path, in_memory_mesh, bg_map):
+     """Test nilearn.plotting.surface.surf_plotting.plot_surf function with
+     available engine backends.
+diff --git a/nilearn/plotting/tests/test_baseline_comparisons.py b/nilearn/plotting/tests/test_baseline_comparisons.py
+index 3d55af3b586..21b42570e12 100644
+--- a/nilearn/plotting/tests/test_baseline_comparisons.py
++++ b/nilearn/plotting/tests/test_baseline_comparisons.py
+@@ -166,7 +166,7 @@ def test_plot_carpet_default_params(img_4d_mni, img_3d_ones_mni):
+     return plot_carpet(img_4d_mni, mask_img=img_3d_ones_mni)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.mpl_image_compare
+ def test_plot_prob_atlas_default_params(img_3d_mni, img_4d_mni):
+     """Smoke-test for plot_prob_atlas with default arguments."""
+diff --git a/nilearn/plotting/tests/test_displays.py b/nilearn/plotting/tests/test_displays.py
+index 174de89b1df..003cdf9bfdc 100644
+--- a/nilearn/plotting/tests/test_displays.py
++++ b/nilearn/plotting/tests/test_displays.py
+@@ -300,7 +300,7 @@ def test_projectors_basic(projector, img, tmp_path):
+     projector.close()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_contour_fillings_levels_in_add_contours(img):
+     """Tests for method ``add_contours`` of ``OrthoSlicer``."""
+     oslicer = OrthoSlicer(cut_coords=(0, 0, 0))
+diff --git a/nilearn/plotting/tests/test_img_comparisons.py b/nilearn/plotting/tests/test_img_comparisons.py
+index 78a5b88bf6d..aa63c8ac4e6 100644
+--- a/nilearn/plotting/tests/test_img_comparisons.py
++++ b/nilearn/plotting/tests/test_img_comparisons.py
+@@ -78,7 +78,7 @@ def test_plot_img_comparison_error(surf_img_1d, img_3d_mni):
+         plot_img_comparison(surf_img_1d, img_3d_mni)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_plot_img_comparison(matplotlib_pyplot, rng, tmp_path):
+     """Tests for plot_img_comparison."""
+     _, axes = plt.subplots(2, 1)
+@@ -131,7 +131,7 @@ def test_plot_img_comparison(matplotlib_pyplot, rng, tmp_path):
+     assert len(ax_1.patches) == length * 2 * gridsize
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_plot_img_comparison_without_plot(matplotlib_pyplot, rng):
+     """Tests for plot_img_comparison no plot should return same result."""
+     _, axes = plt.subplots(2, 1)
+diff --git a/nilearn/regions/tests/test_hierarchical_kmeans_clustering.py b/nilearn/regions/tests/test_hierarchical_kmeans_clustering.py
+index 1caba8a3d1b..b9292dcce14 100644
+--- a/nilearn/regions/tests/test_hierarchical_kmeans_clustering.py
++++ b/nilearn/regions/tests/test_hierarchical_kmeans_clustering.py
+@@ -54,6 +54,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(estimators=ESTIMATORS_TO_CHECK),
+diff --git a/nilearn/regions/tests/test_parcellations.py b/nilearn/regions/tests/test_parcellations.py
+index 509d4a02224..3193e720b3a 100644
+--- a/nilearn/regions/tests/test_parcellations.py
++++ b/nilearn/regions/tests/test_parcellations.py
+@@ -103,7 +103,7 @@ def test_parcellations_no_int64_warnings(img_4d_zeros_eye):
+             assert "image contains 64-bit ints" not in str(r.message)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ def test_parcellations_fit_on_multi_nifti_images(
+     method, test_image, affine_eye
+@@ -124,7 +124,7 @@ def test_parcellations_fit_on_multi_nifti_images(
+     parcellator.fit(fmri_imgs)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ @pytest.mark.parametrize("n_parcel", [5])
+ def test_parcellations_transform_single_nifti_image(
+@@ -146,7 +146,7 @@ def test_parcellations_transform_single_nifti_image(
+     assert signals.shape == (test_image_2.shape[3], n_parcel)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("verbose", [True, False, -1, 0, 1, 2])
+ def test_parcellations_transform_verbose(test_image_2, verbose):
+     """Test verbose mostly for coverage purpose."""
+@@ -155,7 +155,7 @@ def test_parcellations_transform_verbose(test_image_2, verbose):
+     parcellator.transform(test_image_2)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ @pytest.mark.parametrize("n_parcel", [5])
+ def test_parcellations_transform_multi_nifti_images(
+@@ -215,7 +215,7 @@ def test_check_parameters_transform(test_image_2, rng):
+         _check_parameters_transform(fmri_imgs, not_match_confounds_list)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ @pytest.mark.parametrize("n_parcel", [5])
+ def test_parcellations_transform_with_multi_confounds_multi_images(
+@@ -235,7 +235,7 @@ def test_parcellations_transform_with_multi_confounds_multi_images(
+     assert signals[0].shape == (10, n_parcel)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ @pytest.mark.parametrize("n_parcel", [5])
+ def test_fit_transform(method, n_parcel, test_image_2):
+@@ -250,7 +250,7 @@ def test_fit_transform(method, n_parcel, test_image_2):
+     assert parcellator.masker_ is not None
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ @pytest.mark.parametrize("n_parcel", [5])
+ def test_fit_transform_with_confounds(method, n_parcel, test_image_2, rng):
+@@ -265,7 +265,7 @@ def test_fit_transform_with_confounds(method, n_parcel, test_image_2, rng):
+     assert signals[0].shape == (10, n_parcel)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("method", METHODS)
+ @pytest.mark.parametrize("n_parcel", [5])
+ def test_inverse_transform_single_nifti_image(method, n_parcel, test_image_2):
+@@ -311,7 +311,7 @@ def test_transform_single_3d_input_images(affine_eye):
+     assert X.shape == (1, 20)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_transform_list_3d_input_images(affine_eye):
+     """Test fit_transform list 3D image."""
+     data = np.ones((10, 11, 12))
+diff --git a/nilearn/regions/tests/test_region_extractor.py b/nilearn/regions/tests/test_region_extractor.py
+index f6f4f16f440..2342337513a 100644
+--- a/nilearn/regions/tests/test_region_extractor.py
++++ b/nilearn/regions/tests/test_region_extractor.py
+@@ -104,7 +104,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(
+diff --git a/nilearn/regions/tests/test_rena_clustering.py b/nilearn/regions/tests/test_rena_clustering.py
+index e650a06a67a..f6d664afd7b 100644
+--- a/nilearn/regions/tests/test_rena_clustering.py
++++ b/nilearn/regions/tests/test_rena_clustering.py
+@@ -53,6 +53,7 @@ def test_check_estimator_sklearn(estimator, check):
+         check(estimator)
+ 
+ 
++@pytest.mark.slow
+ @pytest.mark.parametrize(
+     "estimator, check, name",
+     nilearn_check_estimator(
+diff --git a/nilearn/reporting/tests/test_baseline_comparisons.py b/nilearn/reporting/tests/test_baseline_comparisons.py
+index 54cf2e6ccd1..09ce88ee31e 100644
+--- a/nilearn/reporting/tests/test_baseline_comparisons.py
++++ b/nilearn/reporting/tests/test_baseline_comparisons.py
+@@ -20,7 +20,7 @@
+ from nilearn.reporting.glm_reporter import _stat_map_to_png
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.mpl_image_compare
+ @pytest.mark.parametrize("plot_type", ["slice", "glass"])
+ @pytest.mark.parametrize(
+diff --git a/nilearn/reporting/tests/test_glm_reporter.py b/nilearn/reporting/tests/test_glm_reporter.py
+index 6302770f33b..894868cc711 100644
+--- a/nilearn/reporting/tests/test_glm_reporter.py
++++ b/nilearn/reporting/tests/test_glm_reporter.py
+@@ -95,7 +95,7 @@ def test_mask_coverage_in_report(flm):
+     assert "The mask includes" in report.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("height_control", ["fdr", "bonferroni", None])
+ def test_flm_reporting_height_control(flm, height_control, contrasts):
+     """Test for first level model reporting.
+@@ -126,7 +126,7 @@ def test_flm_reporting_height_control(flm, height_control, contrasts):
+     assert "cosine" in report_flm.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("height_control", ["fpr", "fdr", "bonferroni", None])
+ def test_slm_reporting_method(slm, height_control):
+     """Test for the second level reporting."""
+@@ -138,7 +138,7 @@ def test_slm_reporting_method(slm, height_control):
+     report_slm.get_iframe()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_slm_with_flm_as_inputs(flm, contrasts):
+     """Test second level reporting when inputs are first level models."""
+     model = SecondLevelModel()
+@@ -175,7 +175,7 @@ def test_slm_with_dataframes_as_input(tmp_path, shape_3d_default):
+     model.generate_report(c1, first_level_contrast="a")
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("plot_type", ["slice", "glass"])
+ def test_report_plot_type(flm, plot_type, contrasts):
+     """Smoke test for valid plot type."""
+@@ -185,7 +185,7 @@ def test_report_plot_type(flm, plot_type, contrasts):
+     )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("plot_type", ["slice", "glass"])
+ @pytest.mark.parametrize("cut_coords", [None, (5, 4, 3)])
+ def test_report_cut_coords(flm, plot_type, cut_coords, contrasts):
+@@ -240,7 +240,7 @@ def test_masking_first_level_model(contrasts):
+     report_flm.get_iframe()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_fir_delays_in_params(contrasts):
+     """Check that fir_delays is in the report when hrf_model is fir.
+ 
+@@ -258,7 +258,7 @@ def test_fir_delays_in_params(contrasts):
+     assert "fir_delays" in report.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_drift_order_in_params(contrasts):
+     """Check that drift_order is in the report when parameter is drift_model is
+     polynomial.
+@@ -275,7 +275,7 @@ def test_drift_order_in_params(contrasts):
+     assert "drift_order" in report.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_flm_generate_report_surface_data(rng):
+     """Generate report from flm fitted surface.
+ 
+@@ -328,7 +328,7 @@ def test_flm_generate_report_surface_data_error(
+         )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ def test_carousel_two_runs(
+     matplotlib_pyplot,  # noqa: ARG001
+     flm,
+@@ -365,7 +365,7 @@ def test_carousel_two_runs(
+     assert 'id="carousel-navbar"' in report.__str__()
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("threshold", [3.09, 2.9, DEFAULT_Z_THRESHOLD])
+ @pytest.mark.parametrize("height_control", [None, "bonferroni", "fdr", "fpr"])
+ def test_report_threshold_deprecation_warning(
+diff --git a/nilearn/reporting/tests/test_html_report.py b/nilearn/reporting/tests/test_html_report.py
+index 0010ce6338e..d0c14554500 100644
+--- a/nilearn/reporting/tests/test_html_report.py
++++ b/nilearn/reporting/tests/test_html_report.py
+@@ -126,7 +126,7 @@ def test_nifti_maps_masker_report_maps_number_errors(
+         masker.generate_report(displayed_maps)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("displayed_maps", [[1, 2], np.array([0, 1, 2])])
+ def test_nifti_maps_masker_report_list_and_arrays_maps_number(
+     niftimapsmasker_inputs, displayed_maps
+@@ -150,7 +150,7 @@ def test_nifti_maps_masker_report_list_and_arrays_maps_number(
+     assert html.body.count("<img") == len(displayed_maps)
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("displayed_maps", [1, 3, 4, "all"])
+ def test_nifti_maps_masker_report_integer_and_all_displayed_maps(
+     niftimapsmasker_inputs, displayed_maps
+@@ -361,7 +361,7 @@ def test_nifti_labels_masker_report(
+         )
+ 
+ 
+-@pytest.mark.timeout(0)
++@pytest.mark.slow
+ @pytest.mark.parametrize("masker_class", [NiftiLabelsMasker])
+ def test_nifti_labels_masker_report_cut_coords(
+     masker_class, input_parameters, img_3d_rand_eye

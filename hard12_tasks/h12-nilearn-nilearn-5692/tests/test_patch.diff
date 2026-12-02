@@ -1,0 +1,69 @@
+diff --git a/nilearn/_utils/tests/test_common.py b/nilearn/_utils/tests/test_common.py
+index 7d3f58931f7..46c20d6850e 100644
+--- a/nilearn/_utils/tests/test_common.py
++++ b/nilearn/_utils/tests/test_common.py
+@@ -42,7 +42,7 @@ def test_number_public_functions():
+     If this is intentional, then the number should be updated in the test.
+     Otherwise it means that the public API of nilearn has changed by mistake.
+     """
+-    assert len({_[0] for _ in all_functions()}) == 262
++    assert len({_[0] for _ in all_functions()}) == 261
+ 
+ 
+ @pytest.mark.skipif(
+diff --git a/nilearn/plotting/surface/tests/test_html_surface.py b/nilearn/plotting/surface/tests/test_html_surface.py
+index b36d89d84c3..b7c662fa34a 100644
+--- a/nilearn/plotting/surface/tests/test_html_surface.py
++++ b/nilearn/plotting/surface/tests/test_html_surface.py
+@@ -14,7 +14,6 @@
+     _fill_html_template,
+     _full_brain_info,
+     _one_mesh_info,
+-    full_brain_info,
+     view_img_on_surf,
+     view_surf,
+ )
+@@ -96,15 +95,6 @@ def test_full_brain_info(mni152_template_res_2):
+             mesh.faces
+         )
+ 
+-    # TODO (nilearn >= 0.13.0)
+-    with pytest.warns(
+-        DeprecationWarning,
+-        match="full_brain_info is a private function and is renamed to "
+-        "_full_brain_info. Using the deprecated name will raise an error "
+-        "in release 0.13",
+-    ):
+-        full_brain_info(mni152_template_res_2)
+-
+ 
+ def test_fill_html_template(tmp_path, mni152_template_res_2):
+     fsaverage = fetch_surf_fsaverage()
+@@ -221,3 +211,11 @@ def test_view_img_on_surf_input_as_file(img_3d_mni_as_file):
+ def test_view_img_on_surf_errors(img_3d_mni):
+     with pytest.raises(DimensionError):
+         view_img_on_surf([img_3d_mni, img_3d_mni])
++
++
++@pytest.mark.parametrize("view", ["left", "right"])
++def test_view_img_on_surf_view(tmp_path, mni152_template_res_2, view):
++    """Smoke test for different views of view_img_on_surf."""
++    html = view_img_on_surf(mni152_template_res_2, view=view)
++    assert f', "view": "{view}"' in str(html)
++    check_html(tmp_path, html)
+diff --git a/nilearn/plotting/tests/test_js_plotting_utils.py b/nilearn/plotting/tests/test_js_plotting_utils.py
+index a3a10e91886..628929d083a 100644
+--- a/nilearn/plotting/tests/test_js_plotting_utils.py
++++ b/nilearn/plotting/tests/test_js_plotting_utils.py
+@@ -131,11 +131,3 @@ def check_html(
+     view = selects[2]
+     assert ("id", "select-view") in view.items()
+     assert len(view.findall("option")) == 7
+-
+-
+-def test_import_html_document_from_js_plotting():
+-    """Smoke test importing HTMLDocument from js_plotting_utils."""
+-    from nilearn.plotting.js_plotting_utils import (  # noqa: F401
+-        HTMLDocument,
+-        set_max_img_views_before_warning,
+-    )

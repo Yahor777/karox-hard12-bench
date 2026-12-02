@@ -1,0 +1,226 @@
+diff --git a/test/functional/toolchains/autotools/test_universal_binaries.py b/test/functional/toolchains/autotools/test_universal_binaries.py
+new file mode 100644
+index 00000000000..987e3ddb7b0
+--- /dev/null
++++ b/test/functional/toolchains/autotools/test_universal_binaries.py
+@@ -0,0 +1,67 @@
++import os
++import platform
++import textwrap
++
++import pytest
++
++from conan.test.utils.tools import TestClient
++
++
++@pytest.mark.skipif(platform.system() != "Darwin", reason="Only OSX")
++def test_autotools_universal_binary():
++    client = TestClient(path_with_spaces=False)
++
++    conanfile = textwrap.dedent("""
++        import os
++        from conan import ConanFile
++        from conan.tools.gnu import AutotoolsToolchain, Autotools
++        from conan.tools.layout import basic_layout
++
++        class mylibraryRecipe(ConanFile):
++            name = "mylibrary"
++            version = "1.0"
++            package_type = "library"
++            settings = "os", "compiler", "build_type", "arch"
++            options = {"shared": [True, False], "fPIC": [True, False]}
++            default_options = {"shared": False, "fPIC": True}
++
++            exports_sources = "configure.ac", "Makefile.am", "src/*"
++
++            def config_options(self):
++                if self.settings.os == "Windows":
++                    self.options.rm_safe("fPIC")
++
++            def configure(self):
++                if self.options.shared:
++                    self.options.rm_safe("fPIC")
++
++            def layout(self):
++                basic_layout(self)
++
++            def generate(self):
++                at_toolchain = AutotoolsToolchain(self)
++                at_toolchain.generate()
++
++            def build(self):
++                autotools = Autotools(self)
++                autotools.autoreconf()
++                autotools.configure()
++                autotools.make()
++
++            def package(self):
++                autotools = Autotools(self)
++                autotools.install()
++                self.run(f"lipo -info {os.path.join(self.package_folder, 'lib', 'libmylibrary.a')}")
++
++            def package_info(self):
++                self.cpp_info.libs = ["mylibrary"]
++
++    """)
++
++    client.run('new autotools_lib -d name=mylibrary -d version=0.1')
++
++    client.save({"conanfile.py": conanfile})
++
++    client.run('create . -s="arch=armv8|x86_64" -tf=""')
++
++    assert "libmylibrary.a are: x86_64 arm64" in client.out
+diff --git a/test/functional/toolchains/gnu/test_universal_binaries.py b/test/functional/toolchains/gnu/test_universal_binaries.py
+new file mode 100644
+index 00000000000..e23aff7fbd1
+--- /dev/null
++++ b/test/functional/toolchains/gnu/test_universal_binaries.py
+@@ -0,0 +1,66 @@
++import platform
++import textwrap
++
++import pytest
++
++from conan.test.utils.tools import TestClient
++
++
++@pytest.mark.skipif(platform.system() != "Darwin", reason="Only OSX")
++def test_gnutoolchain_universal_binary():
++    client = TestClient(path_with_spaces=False)
++
++    conanfile = textwrap.dedent("""
++        import os
++        from conan import ConanFile
++        from conan.tools.gnu import GnuToolchain, Autotools
++        from conan.tools.layout import basic_layout
++
++        class mylibraryRecipe(ConanFile):
++            name = "mylibrary"
++            version = "1.0"
++            package_type = "library"
++            settings = "os", "compiler", "build_type", "arch"
++            options = {"shared": [True, False], "fPIC": [True, False]}
++            default_options = {"shared": False, "fPIC": True}
++
++            exports_sources = "configure.ac", "Makefile.am", "src/*"
++
++            def config_options(self):
++                if self.settings.os == "Windows":
++                    self.options.rm_safe("fPIC")
++
++            def configure(self):
++                if self.options.shared:
++                    self.options.rm_safe("fPIC")
++
++            def layout(self):
++                basic_layout(self)
++
++            def generate(self):
++                gnu_toolchain = GnuToolchain(self)
++                gnu_toolchain.generate()
++
++            def build(self):
++                autotools = Autotools(self)
++                autotools.autoreconf()
++                autotools.configure()
++                autotools.make()
++
++            def package(self):
++                autotools = Autotools(self)
++                autotools.install()
++                self.run(f"lipo -info {os.path.join(self.package_folder, 'lib', 'libmylibrary.a')}")
++
++            def package_info(self):
++                self.cpp_info.libs = ["mylibrary"]
++
++    """)
++
++    client.run('new autotools_lib -d name=mylibrary -d version=0.1')
++
++    client.save({"conanfile.py": conanfile})
++
++    client.run('create . -s="arch=armv8|x86_64" -tf=""')
++
++    assert "libmylibrary.a are: x86_64 arm64" in client.out
+diff --git a/test/integration/toolchains/test_raise_on_universal_binaries.py b/test/integration/toolchains/test_raise_on_universal_binaries.py
+index f6458f8a073..a5aa50df527 100644
+--- a/test/integration/toolchains/test_raise_on_universal_binaries.py
++++ b/test/integration/toolchains/test_raise_on_universal_binaries.py
+@@ -1,12 +1,14 @@
++import platform
+ import textwrap
+ 
++import pytest
+ from parameterized import parameterized
+ 
+ from conan.test.assets.genconanfile import GenConanfile
+ from conan.test.utils.tools import TestClient
+ 
+ 
+-@parameterized.expand(["AutotoolsToolchain", "MesonToolchain", "BazelToolchain"])
++@parameterized.expand(["MesonToolchain", "BazelToolchain"])
+ def test_create_universal_binary(toolchain):
+     client = TestClient()
+     conanfile = (GenConanfile().with_settings("os", "arch", "compiler", "build_type")
+@@ -19,6 +21,60 @@ def test_create_universal_binary(toolchain):
+             f"Universal binaries not supported by toolchain.") in client.out
+ 
+ 
++@parameterized.expand(["AutotoolsToolchain", "GnuToolchain"])
++@pytest.mark.skipif(platform.system() != "Darwin", reason="Only OSX")
++def test_toolchain_universal_binary_support(toolchain):
++    """Test that toolchain now supports universal binaries on macOS"""
++    client = TestClient()
++    conanfile = (GenConanfile().with_settings("os", "arch", "compiler", "build_type")
++                 .with_generator(toolchain))
++    client.save({"conanfile.py": conanfile})
++
++    client.run('install . --name=foo --version=1.0 -s="arch=armv8|x86_64"')
++
++    script_name = f"conan{toolchain.lower()}.sh"
++    toolchain_content = client.load(script_name)
++    assert "-arch arm64" in toolchain_content
++    assert "-arch x86_64" in toolchain_content
++    # Verify isysroot flag is NOT present when sdk_path is not configured
++    assert "-isysroot" not in toolchain_content
++
++
++@parameterized.expand(["AutotoolsToolchain", "GnuToolchain"])
++def test_toolchain_universal_binary_non_macos(toolchain):
++    """Test that toolchain still raises error for universal binaries on non-macOS"""
++    client = TestClient()
++    conanfile = (GenConanfile().with_settings("os", "arch", "compiler", "build_type")
++                 .with_generator(toolchain))
++    client.save({"conanfile.py": conanfile})
++
++    # This should still raise an error on non-macOS platforms
++    client.run('create . --name=foo --version=1.0 -s="os=Linux" -s="arch=armv8|x86_64"',
++               assert_error=True)
++    assert "Universal arch 'armv8|x86_64' is only supported in Apple OSes" in client.out
++
++
++@parameterized.expand(["AutotoolsToolchain", "GnuToolchain"])
++@pytest.mark.skipif(platform.system() != "Darwin", reason="Only OSX")
++def test_toolchain_universal_binary_with_sdk_path(toolchain):
++    """Test that toolchain sets isysroot when sdk_path is configured for universal binaries"""
++    client = TestClient()
++    conanfile = (GenConanfile().with_settings("os", "arch", "compiler", "build_type")
++                 .with_generator(toolchain))
++    client.save({"conanfile.py": conanfile})
++
++    client.run('install . --name=foo --version=1.0 -s="arch=armv8|x86_64" -c="tools.apple:sdk_path=mysdkpath"')
++
++    script_name = f"conan{toolchain.lower()}.sh"
++    toolchain_content = client.load(script_name)
++
++    assert "-arch arm64" in toolchain_content
++    assert "-arch x86_64" in toolchain_content
++
++    assert "-isysroot" in toolchain_content
++    assert "mysdkpath" in toolchain_content
++
++
+ def test_create_universal_binary_test_package_folder():
+     # https://github.com/conan-io/conan/issues/18820
+     # While multi-arch is Darwin specific, this was a cmake_layout issue, so it can be

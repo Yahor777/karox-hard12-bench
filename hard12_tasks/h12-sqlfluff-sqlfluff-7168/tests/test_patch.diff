@@ -1,0 +1,53 @@
+diff --git a/test/cli/commands_test.py b/test/cli/commands_test.py
+index aba2bb4fac..1038e7d1a7 100644
+--- a/test/cli/commands_test.py
++++ b/test/cli/commands_test.py
+@@ -307,6 +307,13 @@ def test__cli__command_extra_config_fail():
+             "Parsing errors found and dialect is set to 'ansi'.",
+             "",
+         ),
++        (
++            lint,
++            "test/fixtures/cli/stdin_filename/ignored.sql",
++            0,
++            "re-run with `--disregard-sqlfluffignores`",
++            "",
++        ),
+         (
+             cli_format,
+             "test/fixtures/cli/stdin_filename/stdin_filename.sql",
+@@ -328,6 +335,13 @@ def test__cli__command_extra_config_fail():
+             "",
+             "[1 templating/parsing errors found]",
+         ),
++        (
++            cli_format,
++            "test/fixtures/cli/stdin_filename/ignored.sql",
++            0,
++            stdin_cli_input,
++            "re-run with `--disregard-sqlfluffignores`",
++        ),
+         (
+             fix,
+             "test/fixtures/cli/stdin_filename/stdin_filename.sql",
+@@ -349,6 +363,13 @@ def test__cli__command_extra_config_fail():
+             "",
+             "Unfixable violations detected.",
+         ),
++        (
++            fix,
++            "test/fixtures/cli/stdin_filename/ignored.sql",
++            0,
++            stdin_cli_input,
++            "re-run with `--disregard-sqlfluffignores`",
++        ),
+     ],
+ )
+ def test__cli__command_stdin_filename_config(
+diff --git a/test/fixtures/cli/stdin_filename/.sqlfluffignore b/test/fixtures/cli/stdin_filename/.sqlfluffignore
+new file mode 100644
+index 0000000000..80b37d7503
+--- /dev/null
++++ b/test/fixtures/cli/stdin_filename/.sqlfluffignore
+@@ -0,0 +1 @@
++ignored.sql

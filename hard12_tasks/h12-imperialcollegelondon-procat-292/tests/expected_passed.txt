@@ -1,0 +1,2 @@
+tests/main/test_plots.py::test_create_cost_recovery_plot
+tests/main/test_plots.py::test_create_capacity_planning_plot

@@ -1,0 +1,4 @@
+tests/brokers/confluent/test_producer_delivery.py::TestProducerDelivery::test_cancelled_publish_ignores_queued_delivery
+tests/brokers/confluent/test_producer_delivery.py::TestProducerDelivery::test_worker_deliveries_preserve_first_outcome[error-before-success]
+tests/brokers/confluent/test_producer_delivery.py::TestProducerDelivery::test_worker_deliveries_preserve_first_outcome[success-before-error]
+tests/brokers/confluent/test_producer_delivery.py::TestProducerDelivery::test_failed_delivery_releases_message_before_completion

@@ -1,0 +1,9 @@
+tests/main/test_timeseries.py::test_get_team_members_timeseries
+tests/main/test_timeseries.py::test_get_capacity_timeseries
+tests/main/test_timeseries.py::test_get_cost_recovery_timeseries
+tests/main/test_timeseries.py::test_get_cost_recovery_timeseries_equal_to_num_people
+tests/main/test_timeseries.py::test_get_effort_timeseries[start_date0-end_date0-plot_start_date0-plot_end_date0]
+tests/main/test_timeseries.py::test_get_effort_timeseries[start_date1-end_date1-plot_start_date1-plot_end_date1]
+tests/main/test_timeseries.py::test_get_effort_timeseries[start_date2-end_date2-plot_start_date2-plot_end_date2]
+tests/main/test_timeseries.py::test_get_effort_timeseries_status_filter
+tests/main/test_timeseries.py::test_update_timeseries

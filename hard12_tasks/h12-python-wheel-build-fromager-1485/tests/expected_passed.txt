@@ -1,0 +1,7 @@
+tests/test_request_session.py::test_create_session
+tests/test_request_session.py::test_resolve_github_auth
+tests/test_request_session.py::test_resolve_gitlab_auth
+tests/test_request_session.py::test_resolve_netrc_basic_auth
+tests/test_request_session.py::test_session_auth
+tests/test_request_session.py::test_session_auth_add_validation
+tests/test_request_session.py::test_session_auth_default

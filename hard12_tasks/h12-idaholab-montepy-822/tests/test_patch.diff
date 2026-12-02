@@ -1,0 +1,54 @@
+diff --git a/tests/test_universe.py b/tests/test_universe.py
+index 9921efc85..07a1e8d0f 100644
+--- a/tests/test_universe.py
++++ b/tests/test_universe.py
+@@ -246,12 +246,16 @@ def test_lattice_repr(self):
+         out = repr(lattice)
+         assert "in_cell: True" in out
+         assert "set_in_block: True" in out
+-        assert "Lattice_values : LatticeType.HEXAHEDRAL" in out
++        assert "Lattice_values : LatticeType.RECTANGULAR" in out
+ 
+     def test_deprecated_lattice(self):
++        assert (
++            montepy.data_inputs.lattice.LatticeType.HEXAHEDRAL
++            is montepy.data_inputs.lattice.LatticeType.RECTANGULAR
++        )
+         with pytest.warns(DeprecationWarning, match="HEXAGONAL"):
+             montepy.data_inputs.lattice.Lattice.HEXAGONAL
+-        with pytest.warns(DeprecationWarning, match="HEXAHEDRAL"):
++        with pytest.warns(DeprecationWarning, match="RECTANGULAR"):
+             lattype = montepy.data_inputs.lattice.Lattice.HEXAHEDRA
+         cell = montepy.Cell()
+         with pytest.warns(DeprecationWarning):
+diff --git a/tests/test_universe_integration.py b/tests/test_universe_integration.py
+index b15e128fb..a2683ca20 100644
+--- a/tests/test_universe_integration.py
++++ b/tests/test_universe_integration.py
+@@ -55,7 +55,7 @@ def test_fill_setter(cells):
+ 
+ def test_lattice_setter(cells):
+     for basic_cell in cells:
+-        basic_cell.lattice_type = montepy.data_inputs.lattice.LatticeType.HEXAHEDRAL
++        basic_cell.lattice_type = montepy.data_inputs.lattice.LatticeType.RECTANGULAR
+         cell_verify(basic_cell)
+ 
+ 
+@@ -63,7 +63,7 @@ def test_uni_fill_latt_setter(cells):
+     for basic_cell in cells:
+         base_uni = montepy.Universe(1)
+         lat_uni = montepy.Universe(2)
+-        basic_cell.lattice_type = montepy.data_inputs.lattice.LatticeType.HEXAHEDRAL
++        basic_cell.lattice_type = montepy.data_inputs.lattice.LatticeType.RECTANGULAR
+         basic_cell.fill.universe = base_uni
+         basic_cell.universe = lat_uni
+         cell_verify(basic_cell)
+@@ -91,7 +91,7 @@ def test_mc_workshop_edge_case():
+     unit_cell.geometry &= -z_top_surf & +z_bot_surf
+     unit_cell.importance.neutron = 1.0
+     # set fill and stuff
+-    unit_cell.lattice_type = montepy.data_inputs.lattice.LatticeType.HEXAHEDRAL
++    unit_cell.lattice_type = montepy.data_inputs.lattice.LatticeType.RECTANGULAR
+     unit_cell.fill.universe = universe
+     # assign to own universe
+     lat_universe = montepy.Universe(5)

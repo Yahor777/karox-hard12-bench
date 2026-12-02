@@ -1,0 +1,14 @@
+tests/test_awslambda/test_lambda_layers.py::test_list_lambda_layers
+tests/test_awslambda/test_lambda_layers.py::test_add_layer_version_permission
+tests/test_awslambda/test_lambda_layers.py::test_create_function_with_layer
+tests/test_awslambda/test_lambda_layers.py::test_create_function_with_unknown_layer
+tests/test_awslambda/test_lambda_layers.py::test_delete_layer_version[False]
+tests/test_awslambda/test_lambda_layers.py::test_delete_layer_version[True]
+tests/test_awslambda/test_lambda_layers.py::test_get_layer_version
+tests/test_awslambda/test_lambda_layers.py::test_get_layer_version__unknown
+tests/test_awslambda/test_lambda_layers.py::test_get_layer_version_policy
+tests/test_awslambda/test_lambda_layers.py::test_get_layer_with_no_layer_versions
+tests/test_awslambda/test_lambda_layers.py::test_list_lambda_layers_with_unknown_name
+tests/test_awslambda/test_lambda_layers.py::test_publish_lambda_layers__without_content
+tests/test_awslambda/test_lambda_layers.py::test_publish_layer_with_unknown_s3_file
+tests/test_awslambda/test_lambda_layers.py::test_remove_layer_version_permission

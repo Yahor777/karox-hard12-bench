@@ -1,0 +1,2 @@
+test/core/pipeline/test_pipeline_crash_agent_pipeline_snapshot_raised.py::test_pipeline_with_chat_generator_crash
+test/core/pipeline/test_pipeline_crash_agent_pipeline_snapshot_raised.py::test_pipeline_with_tool_call_crash

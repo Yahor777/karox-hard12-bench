@@ -1,0 +1,2 @@
+tests/test_outbox.py::test_bad_table_update_does_not_block_other_updates
+tests/test_outbox.py::test_removing_outbox_loops
