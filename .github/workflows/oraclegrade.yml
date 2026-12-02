@@ -13,6 +13,9 @@ on:
       bundle:
         description: "archived diffs (data/oracle_audit/<name>.jsonl)"
         default: "data/oracle_audit/pool12.jsonl"
+      tasks:
+        description: "only these task dir names, space-separated (empty = the whole set)"
+        default: ""
 permissions:
   contents: read
   actions: read
@@ -26,7 +29,8 @@ jobs:
       - id: m
         env:
           SET: ${{ inputs.set }}
-        run: python3 -c "import json,os;t=[l.strip().split('/')[-1] for l in open(f'data/sets/{os.environ[\"SET\"]}.txt') if l.strip()];print('matrix='+json.dumps({'task':t}))" >> "$GITHUB_OUTPUT"
+          ONLY: ${{ inputs.tasks }}
+        run: python3 -c "import json,os;t=[l.strip().split('/')[-1] for l in open(f'data/sets/{os.environ[\"SET\"]}.txt') if l.strip()];o=os.environ['ONLY'].split();t=[x for x in t if not o or x in o];print('matrix='+json.dumps({'task':t}))" >> "$GITHUB_OUTPUT"
   grade:
     needs: plan
     runs-on: ubuntu-24.04
