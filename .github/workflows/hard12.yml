@@ -42,6 +42,7 @@ permissions:
   contents: read
 jobs:
   plan:
+    if: inputs.arms != 'oraclegrade'
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
@@ -163,7 +164,7 @@ jobs:
           retention-days: 30
   report:
     needs: run
-    if: always()
+    if: always() && inputs.arms != 'oraclegrade'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -185,3 +186,55 @@ jobs:
           path: |
             merged/HARD12_RESULTS.*
             merged/TIME_BREAKDOWN.*
+  # arms=oraclegrade (model-less, scripts/oracle_grade.py): taskset = the oracle set,
+  # tasks = its line numbers, karox6_flags = "<oracle run id> <diff bundle path>".
+  og_plan:
+    if: inputs.arms == 'oraclegrade'
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        env:
+          SET: ${{ inputs.taskset }}
+          ONLY: ${{ inputs.tasks }}
+        run: python3 -c "import json,os;t=[l.strip().split('/')[-1] for l in open(f'data/sets/{os.environ[\"SET\"]}.txt') if l.strip()];o=[int(x) for x in os.environ['ONLY'].split(',') if x.strip()];t=[x for n,x in enumerate(t,1) if not o or n in o];print('matrix='+json.dumps({'task':t}))" >> "$GITHUB_OUTPUT"
+  og_grade:
+    needs: og_plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.og_plan.outputs.matrix) }}
+    name: og-${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker system prune -af >/dev/null
+      - id: a
+        env:
+          F: ${{ inputs.karox6_flags }}
+        run: |
+          set -- $F
+          echo "run=$1" >> "$GITHUB_OUTPUT"
+          echo "bundle=$2" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trial-*
+          path: art
+          run-id: ${{ steps.a.outputs.run }}
+          github-token: ${{ github.token }}
+      - env:
+          TASK: ${{ matrix.task }}
+          BUNDLE: ${{ steps.a.outputs.bundle }}
+        run: python3 scripts/oracle_grade.py "$TASK" art "$BUNDLE" out | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: og-${{ matrix.task }}
+          path: out
+          retention-days: 30
