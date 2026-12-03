@@ -5,13 +5,16 @@ instead of the change. Its grader only keeps the diff (the suite) and writes rew
     python3 scripts/make_oracle_tasks.py <set name> <night id> [<night id> ...]
 Writes oracle_tasks/<task dir name>/ and data/sets/<set name>.txt.
 """
+import os
 import pathlib
 import re
 import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PROMPT = (ROOT / "data" / "oracle_prompt.md").read_text(encoding="utf-8")
+# ORACLE_PROMPT / ORACLE_DIR select a prompt version and its own task dir (v1: defaults)
+PROMPT = (ROOT / "data" / os.environ.get("ORACLE_PROMPT", "oracle_prompt.md")).read_text(encoding="utf-8")
+OUT_DIR = os.environ.get("ORACLE_DIR", "oracle_tasks")
 GRADER = """#!/bin/bash
 # Acceptance-oracle audit: keep the suite the agent wrote; nothing is graded here.
 cd /testbed
@@ -26,7 +29,7 @@ night = [line.split() for line in open(ROOT / "data" / "night_tasks.txt", encodi
 out_lines = []
 for n in ids:
     src = ROOT / "hard12_tasks" / ("h12-" + night[n - 1][1][:40])
-    dst = ROOT / "oracle_tasks" / src.name
+    dst = ROOT / OUT_DIR / src.name
     if dst.exists():
         shutil.rmtree(dst)
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("solution"))
@@ -39,6 +42,6 @@ for n in ids:
     # the suite needs far less time than the change; keep the agent budget short
     toml = re.sub(r"(^\[agent\]\n(?:(?!^\[).*\n)*?timeout_sec\s*=\s*)[\d.]+", r"\g<1>1500.0", toml, flags=re.M)
     (dst / "task.toml").write_text(toml, encoding="utf-8", newline="\n")
-    out_lines.append(f"oracle_tasks/{src.name}")
+    out_lines.append(f"{OUT_DIR}/{src.name}")
 (ROOT / "data" / "sets" / f"{set_name}.txt").write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
 print(f"{len(out_lines)} oracle tasks -> data/sets/{set_name}.txt")
