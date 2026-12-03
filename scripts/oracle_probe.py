@@ -116,7 +116,9 @@ try:
                 e["outcome"], e["phase"] = "failed", "call"
                 if call.excinfo is not None:
                     e.update(_fail_info(call, item))
-            elif e["outcome"] in (None, "passed"):
+                    if e.get("line") is None:  # the test body never ran (setUp, wrapper): lifecycle error
+                        e["outcome"] = "error"
+            elif e["outcome"] in (None, "passed", "failed"):  # a teardown error outranks a failure
                 e["outcome"], e["phase"] = "error", call.when
                 if call.excinfo is not None:
                     e["exc"], e["msg"] = call.excinfo.typename, str(call.excinfo.value)[:400]

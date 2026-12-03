@@ -10,6 +10,7 @@ import glob
 import json
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 
@@ -67,19 +68,19 @@ if built.returncode:
     sys.exit(0)
 
 
-def apply(patch):
+def apply(patch, atomic=False):
     sh(["docker", "exec", "-i", NAME, "bash", "-c", "cat > /tmp/p.diff"], stdin=patch)
     ok = sh(["docker", "exec", NAME, "bash", "-c", "cd /testbed && git apply --whitespace=nowarn /tmp/p.diff"])
-    if ok.returncode == 0:
-        return True
+    if ok.returncode == 0 or atomic:
+        return ok.returncode == 0
     ok = sh(["docker", "exec", NAME, "bash", "-c", "cd /testbed && patch --batch -f -p1 -i /tmp/p.diff"])
     return ok.returncode == 0
 
 
 def pytest_once(no_addopts):
-    files = " ".join("'" + p.replace("'", "") + "'" for p in test_files)
-    extra = '-o addopts=""' if no_addopts else ""
-    cmd = ("cd /testbed; source /opt/conda/bin/activate testbed 2>/dev/null; rm -f /tmp/probe.json; "
+    files = " ".join(shlex.quote(p) for p in test_files)
+    extra = '-o addopts="" -p no:xdist' if no_addopts else ""
+    cmd = ("cd /testbed; source /opt/conda/bin/activate testbed 2>/dev/null; rm -f /tmp/probe.json; unset PYTEST_ADDOPTS; "
            f"PYTHONPATH=/oprobe${{PYTHONPATH:+:$PYTHONPATH}} ORACLE_PROBE_OUT=/tmp/probe.json "
            f"timeout 600 python -m pytest -rA -p no:cacheprovider -p oracle_probe {extra} {files} > /tmp/pytest.log 2>&1; "
            f"echo EXIT=$?; echo {BEGIN}; cat /tmp/probe.json 2>/dev/null; echo; echo {END}; tail -c 1500 /tmp/pytest.log")
@@ -115,7 +116,7 @@ def run_case(agent_diff, repeat):
     if agent_diff is not None:
         keep = "".join(c for p, c in split_diff(agent_diff) if not is_oracle_path(p))
         applied = apply(keep) if keep.strip() else True
-    oracle_ok = apply(oracle_patch)
+    oracle_ok = apply(oracle_patch, atomic=True)
     probe, tail, mode = run_suite()
     row = {"applied": applied, "oracle_applied": oracle_ok, "mode": mode, "probe": probe,
            "tail": "" if probe else tail}
