@@ -222,6 +222,7 @@ jobs:
           set -- $F
           echo "run=$1" >> "$GITHUB_OUTPUT"
           echo "bundle=$2" >> "$GITHUB_OUTPUT"
+          echo "grader=${3:-oracle_grade}" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           pattern: trial-*
@@ -231,7 +232,10 @@ jobs:
       - env:
           TASK: ${{ matrix.task }}
           BUNDLE: ${{ steps.a.outputs.bundle }}
-        run: python3 scripts/oracle_grade.py "$TASK" art "$BUNDLE" out | tee -a "$GITHUB_STEP_SUMMARY"
+          GRADER: ${{ steps.a.outputs.grader }}
+        run: |
+          case "$GRADER" in oracle_grade|oracle_grade2) ;; *) echo "bad grader"; exit 1;; esac
+          python3 "scripts/$GRADER.py" "$TASK" art "$BUNDLE" out | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
