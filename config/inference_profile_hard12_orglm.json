@@ -23,7 +23,8 @@
     "hard12-karox6": "karox6",
     "hard12-opencode_v2": "opencode_v2",
     "hard12-deepseek_harness": "deepseek_harness",
-    "hard12-karox6b": "karox6b"
+    "hard12-karox6b": "karox6b",
+    "claude-haiku-5-5": "claude_code"
   },
   "evidence": "Dev lane, NOT the bench model: GLM-5.3-Flash on OpenRouter (2026-11-21 price $0.04/M in, $0.03/M cached, $0.078/M out; :batch is batch-only); user's balance ~$1."
 }

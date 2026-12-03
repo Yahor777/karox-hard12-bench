@@ -22,7 +22,8 @@
     "hard12-karox5": "karox5",
     "hard12-karox6": "karox6",
     "hard12-opencode_v2": "opencode_v2",
-    "hard12-deepseek_harness": "deepseek_harness"
+    "hard12-deepseek_harness": "deepseek_harness",
+    "claude-haiku-5-5": "claude_code"
   },
   "evidence": "Same model (DeepSeek-V4.1-Flash-1017, served by Synthetic as hf:deepseek-ai/DeepSeek-V4.1-Flash-1017) and the same enforced sampling as the W&B profile; probed 2026-11-12: tool calls and reasoning_effort=max accepted."
 }

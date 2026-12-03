@@ -23,7 +23,8 @@
     "hard12-karox6": "karox6",
     "hard12-opencode_v2": "opencode_v2",
     "hard12-deepseek_harness": "deepseek_harness",
-    "hard12-karox6b": "karox6b"
+    "hard12-karox6b": "karox6b",
+    "claude-haiku-5-5": "claude_code"
   },
   "evidence": "Free lane: particle-ai/particle-1:free on OpenRouter (DeepSeek-V4.1-Flash fine-tune, $0; 20 req/min, 1000 req/day). For harness consumption comparisons only."
 }
