@@ -1,0 +1,15 @@
+hard12_tasks/h12-microsoft-fabric-cicd-844
+hard12_tasks/h12-python-markdown-markdown-1587
+hard12_tasks/h12-cal-itp-benefits-3333
+hard12_tasks/h12-open-telemetry-opentelemetry-python-4862
+hard12_tasks/h12-tobymao-sqlglot-6573
+hard12_tasks/h12-kubeflow-pipelines-12414
+hard12_tasks/h12-pipecat-ai-pipecat-3499
+hard12_tasks/h12-zauberzeug-nicegui-5541
+hard12_tasks/h12-stfc-psyclone-3319
+hard12_tasks/h12-sqlfluff-sqlfluff-7305
+hard12_tasks/h12-sympy-sympy-28662
+hard12_tasks/h12-open-telemetry-opentelemetry-python-4819
+hard12_tasks/h12-pipecat-ai-pipecat-3604
+hard12_tasks/h12-pipecat-ai-pipecat-3763
+hard12_tasks/h12-deepset-ai-haystack-10362
