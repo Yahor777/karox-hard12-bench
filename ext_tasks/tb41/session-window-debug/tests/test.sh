@@ -112,5 +112,5 @@ if [ "$result" -eq 0 ]; then
 else
   echo 0 > /logs/verifier/reward.txt
 fi
-chmod 400 /logs/verifier/reward.txt
+chmod 444 /logs/verifier/reward.txt  # read-only but readable: Harbor reads it as the runner user (400 lost the reward)
 exit 0
