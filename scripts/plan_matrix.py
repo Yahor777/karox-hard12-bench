@@ -70,7 +70,7 @@ for job in include:
     job["slots"] = len(include)
 # ReformBoss bans a key used from 6 IPs within 10 minutes, and every job is a fresh runner
 # IP: many short jobs got the key blocked mid-run (2026-12-04). Few long jobs only.
-if UP == "reformboss" and len(include) > 3:
-    sys.exit(f"reformboss: {len(include)} jobs = {len(include)} runner IPs on one key (ban at 6 per 10 min);"
-             " group the arms (a+b) and raise chunk so there are at most 3 jobs")
+if UP == "reformboss" and len(include) > 3 and (int(os.environ.get("PARALLEL") or 99) > 3 or chunk < 3):
+    sys.exit(f"reformboss: {len(include)} jobs on one key (ban at 6 IPs per 10 min): group the arms (a+b),"
+             " and use parallel <= 3 with chunk >= 3 (few, long jobs) or at most 3 jobs")
 print("matrix=" + json.dumps({"include": include}))
