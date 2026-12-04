@@ -90,6 +90,12 @@ health || { echo "GATEWAY_FAIL"; tail -50 "$WORK/logs/litellm.log"; exit 1; }
 # Arm group: the CLIs side by side in each Harbor job (one runner IP; see plan_matrix.py).
 ARMS=${ARM//+/,}; [ "$ARM" = trio ] && ARMS=karox6,opencode_v2,deepseek_harness
 export PYTHONPATH="$ROOT/harbor_agents"
+# Live preflight: one tool-call request per arm. A lane that cannot serve the run (quota
+# exhausted, model name missing, key refused, broken tool calls) fails here in minutes.
+H12_AUDIT_DIR="$WORK/audit" python3 "$ROOT/scripts/lane_preflight.py" "$ARMS" RACE_GATEWAY_KEY   || { echo "PREFLIGHT_FAIL: the lane cannot serve these arms; no trial started"; tail -30 "$WORK/logs/litellm.log"; exit 1; }
+# Watchdog: stops the job if the lane breaks mid-run (scripts/run_watchdog.py).
+ABORT="$WORK/logs/ABORT"
+nohup python3 "$ROOT/scripts/run_watchdog.py" "$WORK/audit/audit.jsonl" "$ABORT" >"$WORK/logs/watchdog.log" 2>&1 &
 # Runner load every 30 s (CPU run queue, memory, iowait): shows contention when several
 # task containers share this runner.
 nohup vmstat -t 30 >"$WORK/logs/vmstat.log" 2>&1 &
@@ -111,6 +117,7 @@ for i in "${!DIRS[@]}"; do
   harbor run --config "$WORK/job.json" --job-name "$LABEL" -o "$WORK/jobs" -q || echo "harbor rc=$?"
   echo "== $LABEL done $(date -u +%FT%TZ)"
   grep -rh "" "$WORK/jobs/$LABEL"/*/verifier/reward.txt 2>/dev/null || true
+  if [ -s "$ABORT" ]; then echo "WATCHDOG_ABORT: $(cat "$ABORT")"; exit 1; fi
   # Free the disk for the next task: its images are no longer needed.
   if [ "$i" -lt $(( ${#DIRS[@]} - 1 )) ]; then docker system prune -af >/dev/null 2>&1 || true; fi
 done

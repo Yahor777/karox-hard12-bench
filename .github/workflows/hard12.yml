@@ -19,7 +19,7 @@ on:
         default: ""
       upstream:
         description: "model provider: wandb | synthetic | runcrate | reformboss (same model DSV4.1F-1017; reformboss: parallel <= 3) | openrouter (same model, fp8 providers, cached) | freeinference (D-026: GLM-5.3-Flash, a different model, dev lane only) | dahl (GLM-5.3-Flash dev lane, 3 concurrent: parallel <= 3) | orglm (GLM-5.3-Flash on OpenRouter, small balance) | orfree (particle-1:free on OpenRouter, $0, 20 req/min) | dahl2 (Dahl GLM, every DAHL_API_KEY[_2.._40] secret set: 3 parallel requests per key) | anthropic (claude-haiku-5-5, user API credit, a different model) | tokenharbor (same Haiku via Token Harbor Agent Pass)"
-        default: "wandb"
+        default: "freeinference"
       parallel:
         description: "max parallel jobs"
         default: "20"
@@ -155,6 +155,7 @@ jobs:
           mkdir -p out/gw && tail -200 "$W/logs/litellm.log" > out/gw/litellm-tail.log 2>/dev/null || true
           cp "$W/logs/vmstat.log" out/gw/ 2>/dev/null || true
           cp "$W/logs/cstats.log" out/gw/ 2>/dev/null || true
+          cp "$W/logs/watchdog.log" "$W/logs/ABORT" out/gw/ 2>/dev/null || true
           df -h / | tail -1
       - uses: actions/upload-artifact@v4
         if: always()
@@ -172,19 +173,32 @@ jobs:
         with:
           path: arts
       - name: Report
+        env:
+          UPSTREAM: ${{ inputs.upstream }}
+          TASKSET: ${{ inputs.taskset }}
         run: |
           mkdir -p merged/jobs
           for d in arts/trial-*/; do cp -r "$d"jobs/* merged/jobs/ 2>/dev/null || true; done
           cat arts/trial-*/audit-*.jsonl > merged/audit.jsonl 2>/dev/null || touch merged/audit.jsonl
-          H12_JOBS=merged/jobs H12_AUDIT=merged/audit.jsonl H12_OUT=merged \
-            H12_VAL=data/validation_slim.jsonl H12_TASKS=data/night_tasks.txt python3 scripts/hard12_report.py
-          cat merged/HARD12_RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+          # Every run: solves from the verifier reward, list-price cost, and a problems table.
+          python3 scripts/run_report.py merged/jobs merged/audit.jsonl merged/RUN_REPORT "$UPSTREAM"
+          cat merged/RUN_REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          for a in arts/trial-*/gw/ABORT; do
+            [ -f "$a" ] && echo "- watchdog abort in $(basename "$(dirname "$(dirname "$a")")"): $(cat "$a")" >> "$GITHUB_STEP_SUMMARY"
+          done
+          # The HARD12 re-grade knows only the night tasks (its task numbers index night_tasks.txt).
+          if [ -z "$TASKSET" ]; then
+            H12_JOBS=merged/jobs H12_AUDIT=merged/audit.jsonl H12_OUT=merged \
+              H12_VAL=data/validation_slim.jsonl H12_TASKS=data/night_tasks.txt python3 scripts/hard12_report.py
+            cat merged/HARD12_RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+          fi
           python3 scripts/time_breakdown.py merged/jobs merged/audit.jsonl merged/TIME_BREAKDOWN             && cat merged/TIME_BREAKDOWN.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         with:
           name: HARD12_RESULTS
           path: |
             merged/HARD12_RESULTS.*
+            merged/RUN_REPORT.*
             merged/TIME_BREAKDOWN.*
   # arms=oraclegrade (model-less, scripts/oracle_grade.py): taskset = the oracle set,
   # tasks = its line numbers, karox6_flags = "<oracle run id> <diff bundle path>".

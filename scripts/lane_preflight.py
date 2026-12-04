@@ -1,0 +1,79 @@
+"""Live preflight: one small tool-call request per arm through the started gateway.
+
+    python3 lane_preflight.py <arms comma list> <gateway key env var>
+
+Run by ci_run.sh after the gateway is healthy and before any Harbor trial, so a lane that
+cannot serve the run (quota exhausted, model name missing, key refused, broken tool-call
+format) fails the job in minutes instead of producing hours of polluted trials.
+
+Per arm: one request to the arm's gateway alias asking for one call of a tiny tool.
+  FAIL  HTTP error, empty answer, finish_reason tool_calls without a tool call, or a tool
+        call whose arguments are not a JSON object;
+  WARN  a plain text answer (the model chose not to call the tool; the lane works);
+  OK    a well-formed tool call.
+The request is never retried by this script (litellm's own retries still apply), and it
+is attributed to task_id "preflight" in the audit so reports can leave it out.
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ALIAS = {"claude_code": "claude-haiku-5-5"}
+TOOL = {"type": "function", "function": {
+    "name": "add", "description": "Add two integers.",
+    "parameters": {"type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
+                   "required": ["a", "b"]}}}
+
+
+def probe(alias: str, key: str) -> tuple[str, str]:
+    body = {"model": alias, "max_tokens": 2048, "tools": [TOOL],
+            "messages": [{"role": "user", "content": "Use the add tool to add 2 and 3. Do not answer in text."}]}
+    req = urllib.request.Request("http://127.0.0.1:4100/v1/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        return "FAIL", f"HTTP {e.code}: {e.read()[:300].decode(errors='replace')}"
+    except Exception as e:  # noqa: BLE001 - any transport failure fails the lane
+        return "FAIL", f"{type(e).__name__}: {str(e)[:300]}"
+    ch = (d.get("choices") or [{}])[0]
+    msg, fin = ch.get("message") or {}, ch.get("finish_reason")
+    calls = msg.get("tool_calls") or []
+    if calls:
+        for c in calls:
+            try:
+                args = json.loads((c.get("function") or {}).get("arguments") or "")
+            except ValueError:
+                return "FAIL", f"tool call arguments are not JSON (finish {fin})"
+            if not isinstance(args, dict):
+                return "FAIL", f"tool call arguments are not an object (finish {fin})"
+        return "OK", f"tool call {calls[0]['function'].get('name')} (finish {fin})"
+    if fin == "tool_calls":
+        return "FAIL", "finish_reason tool_calls but no tool call in the message"
+    if (msg.get("content") or "").strip():
+        return "WARN", f"text answer, no tool call (finish {fin})"
+    return "FAIL", f"empty answer (finish {fin})"
+
+
+def main() -> int:
+    arms = [a for a in sys.argv[1].replace("+", ",").split(",") if a]
+    key = os.environ[sys.argv[2]]
+    audit = os.environ.get("H12_AUDIT_DIR")
+    bad = 0
+    for arm in arms:
+        if audit:  # attribute the probe to a "preflight" task in the gateway audit
+            with open(os.path.join(audit, "context", f"{arm}.json"), "w", encoding="utf-8") as f:
+                json.dump({"run_id": f"preflight-{arm}", "task_id": "preflight"}, f)
+        t = time.time()
+        verdict, why = probe(ALIAS.get(arm, f"hard12-{arm}"), key)
+        print(f"PREFLIGHT {verdict} {arm}: {why} ({time.time() - t:.1f}s)", flush=True)
+        bad += verdict == "FAIL"
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

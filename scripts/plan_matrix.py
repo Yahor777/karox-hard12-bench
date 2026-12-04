@@ -1,6 +1,7 @@
 """Matrix for the hard12 workflow: one job per (task, arm)."""
 import json
 import os
+import re
 import sys
 
 SET = os.environ.get("TASKSET", "").strip()
@@ -20,6 +21,28 @@ arms = [GROUPS.get(a, a) for a in arms]
 bad = {p for a in arms for p in a.split("+")} - KNOWN
 if bad or not arms:
     sys.exit(f"bad arms: {sorted(bad) or 'none'}")
+# Static lane check (no model call): the upstream is allowed, and every arm's alias is in
+# both the lane's gateway config and its frozen profile. A missing alias used to surface
+# only after hours of trials that all failed with 400/500 from the gateway.
+UP = os.environ.get("UPSTREAM", "").strip()
+if UP in ("", "wandb"):
+    sys.exit("upstream wandb is forbidden (the user's own credit): pass upstream explicitly")
+LANES = {"dahl2": ("dahlx", "dahl2"), "tokenharbor": ("tokenharbor", "anthropic")}
+cfg_name, prof_name = LANES.get(UP, (UP, UP))
+cfg_path = f"gateway/litellm.hard12.{cfg_name}.yaml"
+if cfg_name == "dahlx":  # generated per job from the dahl2 template
+    cfg_path = "gateway/litellm.hard12.dahl2.yaml"
+try:
+    cfg = open(cfg_path, encoding="utf-8").read()
+    prof = json.load(open(f"config/inference_profile_hard12_{prof_name}.json", encoding="utf-8"))
+except OSError as e:
+    sys.exit(f"unknown upstream {UP!r}: {e}")
+need = {p: ("claude-haiku-5-5" if p == "claude_code" else f"hard12-{p}")
+        for a in arms for p in a.split("+")}
+missing = [f"{p} ({al})" for p, al in need.items()
+           if not re.search(rf"model_name:\s*{re.escape(al)}\s*$", cfg, re.M) or prof["aliases"].get(al) != p]
+if missing and cfg_name != "dahlx":
+    sys.exit(f"lane {UP} lacks the gateway alias for: {', '.join(missing)} ({cfg_path} + profile)")
 chunk = max(int(os.environ.get("CHUNK", "1") or 1), 1)
 # Dahl: keys are shared by every job, 3 parallel requests each. Pack the tasks into at
 # most PARALLEL jobs per arm group, so all jobs run at once and job k can own key
