@@ -44,8 +44,11 @@ def main() -> None:
             if r.get("status") == "success":
                 streak = 0
                 continue
-            streak += 1
             err = r.get("error") or ""
+            # A concurrency 429 is the lane being busy, not broken: litellm retries it, and on
+            # a 2-concurrent lane 40 of them in a row happen in a healthy run (aborted 2026-12-04).
+            if not re.search(r"concurrent requests|concurrency", err, re.I):
+                streak += 1
             m = FATAL.search(err)
             if m:
                 hits[m.group(0)] = hits.get(m.group(0), 0) + 1

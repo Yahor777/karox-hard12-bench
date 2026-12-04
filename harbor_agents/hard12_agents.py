@@ -31,10 +31,10 @@ except ImportError as exc:  # keep importable for offline tests
 
 GATEWAY_BASE = "http://127.0.0.1:14000/v1"
 KEY_ENV = "RACE_GATEWAY_KEY"
-OPENCODE_VERSION = "2.3.2"
+OPENCODE_VERSION = "2.4.4"
 DSH_VERSION = "0.2.2-rc.5"
 CODEX_VERSION = "0.171.0"
-CLAUDE_CODE_VERSION = "2.1.329"
+CLAUDE_CODE_VERSION = "2.1.337"
 PLAYWRIGHT_MCP_VERSION = "0.0.41"  # official Microsoft browser MCP, used on web-task images only
 NVM = "[ -f ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh; "
 
