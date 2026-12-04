@@ -77,7 +77,7 @@ jobs:
         run: |
           python3 -m pip install --user --break-system-packages uv
           ~/.local/bin/uv tool install --python 3.12 harbor==0.23.0
-          ~/.local/bin/uv tool install --python 3.12 'litellm[proxy]==1.91.0'
+          ~/.local/bin/uv tool install --python 3.12 'litellm[proxy]==1.91.0' --with 'opentelemetry-api==1.45.3'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           docker pull -q alpine:3.23.4@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11
       - name: Run
