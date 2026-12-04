@@ -84,18 +84,31 @@ def main() -> int:
     arms = [a for a in sys.argv[1].replace("+", ",").split(",") if a]
     key = os.environ[sys.argv[2]]
     audit = os.environ.get("H12_AUDIT_DIR")
-    bad = 0
-    for arm in arms:
-        if audit:  # attribute the probe to a "preflight" task in the gateway audit
-            with open(os.path.join(audit, "context", f"{arm}.json"), "w", encoding="utf-8") as f:
-                json.dump({"run_id": f"preflight-{arm}", "task_id": "preflight"}, f)
-        for stream in (False, True):  # every CLI streams; the stream path broke once alone
+    # A failing probe is retried every 60 s for up to PREFLIGHT_WAIT_S (default 15 min) before the
+    # job fails: provider outages and IP-ban windows are usually minutes long, and a job that
+    # dies at once lets the next matrix job start on a fresh runner IP right away, which on
+    # ReformBoss itself triggers the "6 IPs in 10 minutes" ban (2026-12-04: 20 jobs churned).
+    deadline = time.time() + float(os.environ.get("PREFLIGHT_WAIT_S") or 900)
+    pending = [(arm, stream) for arm in arms for stream in (False, True)]  # every CLI streams
+    while True:
+        failed = []
+        for arm, stream in pending:
+            if audit:  # attribute the probe to a "preflight" task in the gateway audit
+                with open(os.path.join(audit, "context", f"{arm}.json"), "w", encoding="utf-8") as f:
+                    json.dump({"run_id": f"preflight-{arm}", "task_id": "preflight"}, f)
             t = time.time()
             verdict, why = probe(ALIAS.get(arm, f"hard12-{arm}"), key, stream)
             kind = "stream" if stream else "plain"
             print(f"PREFLIGHT {verdict} {arm} {kind}: {why} ({time.time() - t:.1f}s)", flush=True)
-            bad += verdict == "FAIL"
-    return 1 if bad else 0
+            if verdict == "FAIL":
+                failed.append((arm, stream))
+        if not failed:
+            return 0
+        if time.time() + 60 > deadline:
+            return 1
+        print(f"PREFLIGHT retry in 60 s ({int(deadline - time.time())} s left)", flush=True)
+        time.sleep(60)
+        pending = failed
 
 
 if __name__ == "__main__":
