@@ -6,7 +6,8 @@ Run by ci_run.sh after the gateway is healthy and before any Harbor trial, so a 
 cannot serve the run (quota exhausted, model name missing, key refused, broken tool-call
 format) fails the job in minutes instead of producing hours of polluted trials.
 
-Per arm: one request to the arm's gateway alias asking for one call of a tiny tool.
+Per arm: two requests (plain and streamed) to the arm's gateway alias, each asking for one call
+of a tiny tool.
   FAIL  HTTP error, empty answer, finish_reason tool_calls without a tool call, or a tool
         call whose arguments are not a JSON object;
   WARN  a plain text answer (the model chose not to call the tool; the lane works);
@@ -28,14 +29,34 @@ TOOL = {"type": "function", "function": {
                    "required": ["a", "b"]}}}
 
 
-def probe(alias: str, key: str) -> tuple[str, str]:
-    body = {"model": alias, "max_tokens": 2048, "tools": [TOOL],
+def _stream(r) -> dict:
+    """Assemble an SSE chat stream into one {"choices": [{"message", "finish_reason"}]}."""
+    text, calls, fin = "", {}, None
+    for raw in r:
+        line = raw.decode(errors="replace").strip()
+        if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+            continue
+        ch = (json.loads(line[5:]).get("choices") or [{}])[0]
+        fin = ch.get("finish_reason") or fin
+        delta = ch.get("delta") or {}
+        text += delta.get("content") or ""
+        for tc in delta.get("tool_calls") or []:
+            c = calls.setdefault(tc.get("index", 0), {"function": {"name": "", "arguments": ""}})
+            f = tc.get("function") or {}
+            c["function"]["name"] += f.get("name") or ""
+            c["function"]["arguments"] += f.get("arguments") or ""
+    return {"choices": [{"message": {"content": text, "tool_calls": [calls[k] for k in sorted(calls)]},
+                         "finish_reason": fin}]}
+
+
+def probe(alias: str, key: str, stream: bool) -> tuple[str, str]:
+    body = {"model": alias, "max_tokens": 2048, "tools": [TOOL], "stream": stream,
             "messages": [{"role": "user", "content": "Use the add tool to add 2 and 3. Do not answer in text."}]}
     req = urllib.request.Request("http://127.0.0.1:4100/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
-            d = json.load(r)
+            d = _stream(r) if stream else json.load(r)
     except urllib.error.HTTPError as e:
         return "FAIL", f"HTTP {e.code}: {e.read()[:300].decode(errors='replace')}"
     except Exception as e:  # noqa: BLE001 - any transport failure fails the lane
@@ -68,10 +89,12 @@ def main() -> int:
         if audit:  # attribute the probe to a "preflight" task in the gateway audit
             with open(os.path.join(audit, "context", f"{arm}.json"), "w", encoding="utf-8") as f:
                 json.dump({"run_id": f"preflight-{arm}", "task_id": "preflight"}, f)
-        t = time.time()
-        verdict, why = probe(ALIAS.get(arm, f"hard12-{arm}"), key)
-        print(f"PREFLIGHT {verdict} {arm}: {why} ({time.time() - t:.1f}s)", flush=True)
-        bad += verdict == "FAIL"
+        for stream in (False, True):  # every CLI streams; the stream path broke once alone
+            t = time.time()
+            verdict, why = probe(ALIAS.get(arm, f"hard12-{arm}"), key, stream)
+            kind = "stream" if stream else "plain"
+            print(f"PREFLIGHT {verdict} {arm} {kind}: {why} ({time.time() - t:.1f}s)", flush=True)
+            bad += verdict == "FAIL"
     return 1 if bad else 0
 
 
