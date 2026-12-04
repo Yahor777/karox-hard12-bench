@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-FATAL = re.compile(r"tokens exhausted|insufficient[_ ](credit|quota|balance)|credit balance|quota exceeded"
+FATAL = re.compile(r"tokens exhausted|дневной лимит|daily limit|insufficient[_ ](credit|quota|balance)|credit balance|quota exceeded"
                    r"|Invalid model name|serves only the race aliases|AuthenticationError|PermissionDenied"
                    r"|\b40[12]\b.*(key|auth|payment)", re.I)
 FATAL_HITS, FAIL_STREAK = 3, 40
