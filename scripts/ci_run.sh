@@ -58,6 +58,10 @@ elif [ "${UPSTREAM:-wandb}" = tokenharbor ]; then
   # Token Harbor lane: claude-haiku-5.5 under the user's Agent Pass (same model as the anthropic lane).
   [ -n "${TOKENHARBOR_API_KEY:-}" ] || { echo "no TOKENHARBOR_API_KEY secret"; exit 1; }
   CFG=litellm.hard12.tokenharbor.yaml; PROF=inference_profile_hard12_anthropic.json; KEYVAR=TOKENHARBOR_API_KEY; KEYVAL=$TOKENHARBOR_API_KEY
+elif [ "${UPSTREAM:-wandb}" = stealth ]; then
+  # Stealth lane: stealth/tinsel-alpha on OpenRouter ($0 while in stealth; limits unpublished).
+  [ -n "${OPENROUTER_API_KEY:-}" ] || { echo "no OPENROUTER_API_KEY secret"; exit 1; }
+  CFG=litellm.hard12.stealth.yaml; PROF=inference_profile_hard12_stealth.json; KEYVAR=OPENROUTER_API_KEY; KEYVAL=$OPENROUTER_API_KEY
 elif [ "${UPSTREAM:-wandb}" = orfree ]; then
   # Free lane: particle-ai/particle-1:free on OpenRouter ($0; 20 req/min, 1000 req/day).
   [ -n "${OPENROUTER_API_KEY:-}" ] || { echo "no OPENROUTER_API_KEY secret"; exit 1; }

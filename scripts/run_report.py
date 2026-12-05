@@ -20,7 +20,8 @@ ARM = {"karo": "karox5", "karox6-hard12": "karox6", "karox6b-hard12": "karox6b",
 # USD per 1M tokens (input, cached input, output): list prices of the model each lane serves.
 GLM = (0.15, 0.03, 0.50)
 PRICE = {"freeinference": GLM, "dahl": GLM, "dahl2": GLM, "orglm": GLM,
-         "anthropic": (1.0, 0.10, 5.0), "tokenharbor": (1.0, 0.10, 5.0)}
+         "anthropic": (1.0, 0.10, 5.0), "tokenharbor": (1.0, 0.10, 5.0),
+         "stealth": (0.0, 0.0, 0.0)}
 JOB_RE = re.compile(r"^hard12-(?P<tag>[a-z0-9]+)-(?P<n>\d\d)b?-(?P<task>.+)$")
 
 
