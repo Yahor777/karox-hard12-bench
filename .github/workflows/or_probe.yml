@@ -1,5 +1,8 @@
 name: or_probe
 on:
+  push:
+    branches: [devin/bench]
+    paths: [".github/workflows/or_probe.yml", "scripts/or_limit_probe.py"]
   workflow_dispatch:
     inputs:
       model:
@@ -14,4 +17,4 @@ jobs:
       - name: probe limits
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: python3 scripts/or_limit_probe.py "${{ inputs.model }}"
+        run: python3 scripts/or_limit_probe.py "${{ inputs.model || 'stealth/tinsel-alpha' }}"
