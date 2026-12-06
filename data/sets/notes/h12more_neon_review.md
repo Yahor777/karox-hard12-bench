@@ -1,0 +1,41 @@
+h12-a2aproject-a2a-python-1047	FAIR	Hidden test verifies push_store.set_info is not called for empty SendMessageConfiguration, matching the exact bug and HasField fix stated in instruction.md.
+h12-a2aproject-a2a-python-743	FAIR	Hidden tests verify EventQueue async context manager entry, closure, and exception propagation exactly as specified in instruction.md.
+h12-aallan-vera-287	FAIR	Hidden tests check interior comment preservation in function bodies and nested blocks matching instruction.md's Additional issue and standard 2-space indentation.
+h12-ag2ai-faststream-2817	FAIR	Hidden test checks that import_from_string re-raises Python's unmodified nested ModuleNotFoundError for a missing dependency, matching instruction.md.
+h12-apache-iceberg-python-4280	UNFAIR	Hidden tests directly assert global Record.__eq__ NaN equality (including nested Records and an internal call-count bound), rejecting the StructLikeWrapper-style partition-key fix suggested in instruction.md.
+h12-apache-iceberg-python-4393	FAIR	Hidden F2P tests only verify unambiguous identifier preservation when renaming a parent struct and accept all three design options discussed in instruction.md.
+h12-copier-org-copier-2646	FAIR	Sole F2P test deterministically raises SIGINT during git clone and asserts temp clone directory cleanup without requiring any unstated flag or API.
+h12-crossgl-crosstl-4703	FAIR	Every asserted class, module path, attribute (source_name, missing_capabilities, code), and OpenCL C inline asm reason string is stated in instruction.md or follows sibling subclasses unambiguously.
+h12-databricks-dbt-databricks-1414	FAIR	Hidden tests check the exact None-guard and retry behavior of _cache_dbr_capabilities specified in instruction.md without asserting optional logging.
+h12-deepset-ai-haystack-11560	FAIR	All Secret init, to_dict/from_dict roundtrip, client resolution, and unset-endpoint ValueError assertions follow unambiguously from instruction.md and existing AzureOpenAIChatGenerator Secret conventions.
+h12-getmoto-moto-10240	UNFAIR	Hidden test asserts an unstated exact error message ("The nextToken provided is invalid") absent from moto/s3control/exceptions.py and different from both reference services (route53resolver, s3tables) cited in instruction.md.
+h12-getmoto-moto-9642	FAIR	Hidden test runs the exact SNS FIFO topic reproduction snippet from instruction.md and asserts only that MessageId is returned.
+h12-getmoto-moto-9964	UNFAIR	Hidden test asserts AccessDeniedException when decrypting with a second valid KMS key (where real AWS KMS raises IncorrectKeyException), whereas instruction.md only specified AccessDeniedException for unknown key-ids and also floated opt-in enforcement.
+h12-graphistry-pygraphistry-2255	FAIR	Hidden tests check only exact relational row/edge matching and dtype preservation via public gfql/hop APIs across the nullable Int64/UInt64 cases specified in instruction.md.
+h12-nesquena-hermes-webui-9002	FAIR	Hidden tests assert the exact _resolve_current_session_for_write None return and _finalize_cancelled_turn non-deletion behavior detailed in instruction.md.
+h12-nesquena-hermes-webui-9051	FAIR	Hidden test verifies the exact STREAMS_LOCK release before writing the 409 response and stale-id handling explicitly specified in instruction.md.
+h12-open-telemetry-opentelemetry-python-5011	FAIR	instruction.md unambiguously requests mapping CRITICAL to FATAL matching existing WARNING-to-WARN logic, and hidden tests only update the 7 corresponding severity_text assertions.
+h12-pipecat-ai-pipecat-4887	UNFAIR	instruction.md's Recommended Fix explicitly prescribes warning on int DTMF values in _parse_dtmf, contradicting hidden tests that require customizing the YAML loader to keep leading zeros as strings and reject 0x10 with ValueError.
+h12-pipecat-ai-pipecat-4930	FAIR	Hidden test matches the exact failing test and whitespace-slot skip behavior given verbatim in instruction.md.
+h12-pybamm-team-pybamm-5245	FAIR	Hidden test runs the exact two-line lithium-plating latexify reproducer from instruction.md and only asserts it does not raise KeyError.
+h12-pybamm-team-pybamm-5274	FAIR	Hidden test runs the exact ParameterValues JSON roundtrip reproducer with optional keyword arguments from instruction.md and asserts evaluation equals 4.0.
+h12-pycqa-isort-2474	FAIR	Hidden test checks the exact multi_line_output=3 formatting with comments from instruction.md both with and without include_trailing_comma=True.
+h12-pycqa-isort-2750	FAIR	instruction.md specifies the exact reproducer, fixpoint convergence, and "# type: ignore  # NOQA" ordering asserted by the hidden tests.
+h12-pycqa-isort-2757	FAIR	Hidden tests assert the exact wrapped-import and star-import bare-# outputs and fixpoint behavior specified in instruction.md.
+h12-pyjanitor-devs-pyjanitor-1828	UNFAIR	F2P test test_rle_id_nullable_values asserts unstated non-groupby DataFrame.rle_id behavior and exact int64 output dtype for nullable Int64 columns outside instruction.md's groupby-only scope.
+h12-pypsa-linopy-1088	UNFAIR	F2P test test_constraint_from_dataset_alternative_sign asserts unstated sign normalization in Constraint.from_dataset (rejecting fixes in LinearExpression.to_constraint), and all 6 dense/sparse alternative-sign cases are F2P despite instruction.md scoping to dense "==".
+h12-pypsa-linopy-674	UNFAIR	Hidden tests mandate unstated JSON-string serialization of *_multiindex netCDF attrs (directly calling json.loads) and unstated legacy list-attr compatibility in read_netcdf.
+h12-pypsa-linopy-989	FAIR	Hidden F2P test directly reproduces the issue's disjoint-label model under v1 and checks standard solve status and objective value, accepting either removing or relaxing _check_coord_consistency.
+h12-pytest-dev-pyfakefs-1375	FAIR	All 8 hidden POSIX tests check standard errno.ENAMETOOLONG for 256-byte path components across operations explicitly listed in instruction.md.
+h12-python-wheel-build-fromager-1329	UNFAIR	F2P test test_arcname_root directly calls tarballs.tar_reproducible with an unstated new keyword parameter name arcname_root and unstated precedence over prefix.
+h12-python-wheel-build-fromager-959	FAIR	Hidden tests exercise the exact new-parent and different-req_type scenarios from instruction.md via the existing _resolve_from_graph signature and return contract.
+h12-raullenchai-rapid-mlx-289	FAIR	Hidden tests verify the exact Gemma4 straddling-delta split specified in instruction.md while preserving existing visible parser state attributes as instructed.
+h12-sqlfluff-sqlfluff-8101	UNFAIR	Sole executed test asserts unstated AST and indentation layout (TOTALS as a direct child of groupby_clause strictly between indent and dedent), and test.sh skips the .sql/.yml fixtures with 0 P2P tests.
+h12-sympy-sympy-29370	FAIR	Hidden test checks the exact algebraic equality for the Puiseux ring reproducer from instruction.md with a clean deterministic verifier.
+h12-tobymao-sqlglot-6409	FAIR	Hidden test checks DuckDB PIVOT(... IN y_enum) round-trip identity matching DuckDB syntax and the issue reproducer.
+h12-tobymao-sqlglot-7549	FAIR	Hidden tests verify Spark LATERAL VIEW EXPLODE struct-field qualification and standard type annotation matching optimize() in instruction.md.
+h12-unit8co-darts-3065	FAIR	Hidden tests verify OneHotEncoder(drop='first'/'if_binary') transformed columns/values and inverse_transform roundtrip per sklearn and Darts contracts.
+h12-unit8co-darts-3076	FAIR	Hidden tests verify min_frequency/max_categories {col}_infrequent_sklearn column preservation and inverse_transform sentinel mapping explicitly described in instruction.md.
+h12-uxarray-uxarray-1492	FAIR	Hidden test verifies ux.UxDataset(ds) from xr.Dataset alongside existing test_dataset.py tests broken under xarray>=2026.4.0.
+h12-zauberzeug-nicegui-5946	FAIR	Hidden test directly reproduces sync and async ui.on_exception handling via NiceGUI's in-process User fixture with no unstated APIs.
+h12-zauberzeug-nicegui-6104	UNFAIR	Hidden tests mutate private _event_listeners/update:value throttle (clobbering throttling fixes suggested in instruction.md), enforce unstated raw input_.props('value=RAW') override (rejecting valid set_value-based fixes), and rely on fixed 0.5s Selenium waits.
