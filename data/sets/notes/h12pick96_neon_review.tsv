@@ -1,0 +1,96 @@
+h12-ag2ai-faststream-3281	UNFAIR	Instruction scopes the bug strictly to aiokafka KafkaAckableMessage, but hidden tests also require fixing confluent KafkaMessage.
+h12-pypsa-pypsa-2051	FAIR	Modular min_down_time semantics are clear; extendable n_mod LHS check follows existing modular UC conventions in constraints.py.
+h12-pypsa-linopy-1083	UNFAIR	Tests reject an option explicitly allowed by instruction and add an unstated assertion forbidding in-place unscaling of result.solution.
+h12-brianpugh-cyclopts-1030	UNFAIR	Tests assert 'opts: Opts = Opts()' / 'StarOpts = StarOpts()' in ValueError, while instruction shows 'opts: Annotated = Annotated()'.
+h12-qbraid-pyqasm-468	FAIR	All tested ccx, id, and c3x rebase behaviors are stated; minor verifier flaw collapses 4 ccx F2P cases into 1 prefix.
+h12-destine-climate-dt-aqua-3283	FAIR	Precedence, None/whole-dict overrides, immutability, and xarray_kwargs exposure across all 3 drivers are explicitly stated.
+h12-reata-sqllineage-866	FAIR	Oracle/Snowflake multi-table INSERT table and column lineage, VALUES mapping, and conditionals match the stated issue and docs.
+h12-python-markdown-markdown-1669	UNFAIR	Hidden test_smaller_end expects splitting longer opening backticks, unstated and contradicting the instruction's equal-length rule.
+h12-idaholab-montepy-1039	BROKEN	Verifier truncates expected_passed.txt prefixes ([1, [2) that match pre-existing P2P tests, leaving all bug #2 (3+ adjacent shortcuts) cases unverified.
+h12-scipp-plopp-614	UNFAIR	Tests require cmap setter to auto-update artists/widget without autoscale() and preserve custom Colormap identity despite nan_color.
+h12-getsentry-sentry-python-8185	FAIR	Instruction clearly specifies preserving frozen incoming DSC sample_rate in envelopes, outgoing baggage, and span streaming.
+h12-conan-io-conan-20449	FAIR	All tests directly check the stated order-independence of inferred and explicit diamond requirement traits; all 15 F2P IDs match cleanly.
+h12-apache-iceberg-python-4383	FAIR	Fractional string rejection, integral preservation, and _to_integral reuse (with existing ValueError format) are all explicit.
+h12-beeware-briefcase-3155	FAIR	Sole F2P test checks get_simulators merging duplicate iOS runtimes; no unstated API, though linked simctl log is inaccessible.
+h12-idaholab-montepy-1055	UNFAIR	Hidden tests enforce unstated choices: left=-Surface on parsed cell leaves surfaces empty, del inner.right, and _cell=None unlink.
+h12-a2aproject-a2a-python-1456	UNFAIR	Tests mock response.aiter_text across 12 tests, rejecting valid aiter_bytes or instruction-offered json_utils.dumps alternatives.
+h12-pydicom-pydicom-2423	FAIR	All 3 F2P tests directly verify unicode str PersonName preservation, dataset-charset writing, and veterinary variant as stated.
+h12-uxarray-uxarray-1875	UNFAIR	Instruction allows clearer error OR auto-populating and excludes UxDataset, but tests require auto-population on both.
+h12-crossgl-crosstl-4736	FAIR	Exact Slang-to-CrossGL mappings for cudaThreadIdx/cudaBlockIdx/cudaBlockDim are specified; tests verify CrossGL output and all backends.
+h12-nesquena-hermes-webui-9304	UNFAIR	Instruction prescribes discarding the pinned provider and omits base_url, while test expects nous + router.nous.ai base_url with no setup.
+h12-conan-io-conan-20510	UNFAIR	Tests require invalid lowercase SPDX operators (GPL-2.0+ or ...) as expressions while Title-case are names; prefix truncation also skips 5/10 tests.
+h12-a2aproject-a2a-python-1458	FAIR	Reserved-char URL path encoding bug, repro, affected sites, and quote(safe='') fix are explicit; tests use local ASGI transport cleanly.
+h12-apache-iceberg-python-4317	FAIR	Multi-branch retry commit-window bug and ValidationException repro are clear; all 3 added tests (incl. empty-plan and same-branch) are fair.
+h12-sqlfluff-sqlfluff-9184	FAIR	Executed std_ST01_test.py cases match instruction's comment-relocation spec, though test.sh skips ST01.yml and runs 0 P2P tests.
+h12-graphistry-pygraphistry-2386	FAIR	All tested runtime type checks (Series subclass, DataFrame, duck-typed dropna, None/list) directly match instruction.md.
+h12-pycqa-isort-2776	FAIR	All three wrapped aliased-import cases (opening noqa, black closing noqa, type: ignore) are explicitly specified in instruction.md.
+h12-crossgl-crosstl-4222	FAIR	Tested backends and vecN<T> member substitutions follow instruction.md; array member vec2<T> q[2] uses the same member-type path.
+h12-nesquena-hermes-webui-8969	UNFAIR	Instruction explicitly marks 400 for unknown well-formed 'ghost' as optional, but hidden test strictly requires 'ghost' to be accepted.
+h12-vprusso-toqito-2004	FAIR	Tests check public channel_props.__all__ functions stay callable with matching __name__ after submodule import, matching the issue.
+h12-tobymao-sqlglot-8874	FAIR	Tests validate Oracle SQL round-trip preservation of 3-arg TO_DATE and TO_TIMESTAMP with nlsparam, directly matching the issue.
+h12-zarr-developers-virtualizarr-1154	FAIR	Test checks sliced shape, trimmed inlined chunk bytes, and shifted virtual ref offset/length, matching the stated sub-chunk spec.
+h12-pypsa-pypsa-2117	FAIR	Tests verify multi-period per-snapshot piecewise marginal_cost/efficiency objectives match linear equivalents via define_piecewise.
+h12-vitalik-django-ninja-1746	FAIR	Explicit reverse ForeignObjectRel crash; tests check skipping reverse rel at depth 0/1 while keeping forward field.
+h12-python-markdown-markdown-1685	FAIR	Explicit recursion-limit guard request for list processors; tests check bounded nesting without arbitrary exact depth.
+h12-unit8co-darts-3323	FAIR	Explicit check_stationarity=True/False behavior requested; warning text and iterable maxlag follow existing base repo behavior.
+h12-sympy-sympy-30726	FAIR	Both failing algebraic fields are given verbatim in instruction; tests assert exact mathematically unique discriminants.
+h12-pypsa-linopy-1098	FAIR	Hidden test directly matches the issue's reproducible example, checking -1 labels for masked entities and [10, 10] solution.
+h12-zauberzeug-nicegui-6473	FAIR	Ordering test matches described synchronous enqueueing fix; None fire_and_forget test already passed at base.
+h12-gammapy-gammapy-6952	UNFAIR	Issue only names TemplateSpectralModel, but 3 of 4 F2P tests require fixing unmentioned sibling spectral and spatial models.
+h12-getmoto-moto-10409	UNFAIR	Test requires exact unstated env var MOTO_SQS_ENFORCE_STRICT_QUEUE_PURGE_BEHAVIOUR (British spelling); issue only hedged helper name.
+h12-pipecat-ai-pipecat-6198	FAIR	Instruction specifies exact stop_reason handling, warning format with optional category, and pass-through behavior asserted by tests.
+h12-getsentry-sentry-python-7533	FAIR	Tests verify freeing builtin exception tracebacks while preserving existing builtin dedupe; user workaround in issue may mislead.
+h12-pycqa-isort-2669	UNFAIR	Tests require unstated standalone isort.literal.assignment CRLF inference and Config(line_ending) support beyond --sort-reexports.
+h12-unit8co-darts-3217	UNFAIR	F2P test puts threading.Barrier(2) inside __init__, deadlocking valid lock-based fixes for the _model_call race not ruled out by issue.
+h12-sympy-sympy-30273	FAIR	All Kronecker single-slot linearity, non-merging, scalar-coefficient, multi-addend, and numeric assertions follow directly from the issue.
+h12-kubeflow-pipelines-13619	FAIR	Exact bounds-check fix for extract_description is stated in the issue and the test cleanly checks no IndexError with valid description.
+h12-aallan-vera-1007	FAIR	All imported eq/compare cases follow from 'ANY imported function', including shadowed module functions in Pass 2.6.
+h12-kubeflow-pipelines-13398	FAIR	Test assertions already exist in component_test.py (patch only removes @unittest.skip); local wheel build matches the issue.
+h12-scrapy-scrapy-7255	UNFAIR	Issue explicitly leaves intended exit code (1 vs 0) undecided between two conflicting behaviors; hidden test flips existing test to 1.
+h12-sympy-sympy-29672	UNFAIR	Open discussion never specifies early-return sentinel format; tests expect [1, -1]/[-1] on EXRAW and Python [False]/[True] instead of SymPy bools.
+h12-tobymao-sqlglot-6573	UNFAIR	Tests require unstated DATE_PART(EPOCH_MILLISECOND, ...) and DATE_PART(EPOCH, foo) instead of issue's EXTRACT(EPOCH_MILLISECONDS ...).
+h12-brianpugh-cyclopts-728	FAIR	Exact repro from issue; test only asserts existing MissingArgumentError with parameter.name ('--animal.rainbow',) matching expected error.
+h12-brianpugh-cyclopts-843	FAIR	Issue gives exact allow_leading_hyphen repro and expected tokens; hidden test asserts intact tokens with no unstated APIs.
+h12-pycqa-isort-2558	FAIR	Issue reproduces NOQA space accumulation with multi_line_output=7 and force_single_line; test checks exact output and idempotence.
+h12-pycqa-isort-2574	UNFAIR	Issue scopes bug to __future__ imports, but test also asserts non-future interleaved isort: skip splitting across regular imports.
+h12-imperialcollegelondon-procat-608	FAIR	Issue explicitly specifies converting the property to a date-taking method, updating report.py, and dropping +1; tests match.
+h12-mempalace-mempalace-1780	FAIR	Palace-scoped hallway_file, _get_hallway_file, and _legacy_hallway_file names and warning semantics match instruction and existing tunnel precedent.
+h12-pypsa-linopy-777	FAIR	Binary LP bounds fix and direct/LP parity match instruction; +0.0 format relies on existing bounds_to_file code.
+h12-python-markdown-markdown-1587	FAIR	Regression test checks exact issue construct terminates and renders standard Markdown code spans with escaped HTML.
+h12-a2aproject-a2a-python-500	FAIR	Tests assert the explicitly specified configuration parameter and transport forwarding on both streaming and non-streaming paths.
+h12-a2aproject-a2a-python-1122	FAIR	Test directly verifies producer completion and on_cleanup after consumer teardown, matching the issue's root cause and requested fix.
+h12-aallan-vera-88	FAIR	Instruction explicitly specifies desugaring |> in WASM codegen and SMT verification; tests check only standard execution and verification.
+h12-aallan-vera-862	FAIR	Instruction directly specifies mixed Int/Nat binop join typing as Int; tests verify the shared numeric join and updated overflow check.
+h12-ag2ai-faststream-2701	FAIR	Instruction explicitly names StartAbleApplication.set_broker missing _update_fd_config; test verifies broker context gets app.
+h12-apache-iceberg-python-3501	FAIR	Tests only check existing expression_evaluator StartsWith/NotStartsWith on bytes matching issue examples; deterministic test suite.
+h12-beeware-briefcase-2651	FAIR	Issue specifies -a/--app and points directly to update.py as template; invalid-app error message matches update.py convention.
+h12-cal-itp-benefits-3333	FAIR	TemplateView conversion, AgencyIndexView name, session reset/update, and setup-based view tests follow existing views.py/test_views.py conventions.
+h12-beeware-briefcase-2890	UNFAIR	Tests require exact kwarg wait= on mocked/called notarize(), while issue never specifies notarize() and suggests wait_for_finalization.
+h12-conan-io-conan-19324	BROKEN	Verifier expected_passed.txt truncation collapses partial-overlap F2P and disjoint-range P2P cases into one [dep/[>=1.0 prefix, letting wrong fixes pass.
+h12-copier-org-copier-2686	UNFAIR	Tests mandate unstated UserMessageError type and forbid reporting the full template path in favor of only the failing path prefix.
+h12-copier-org-copier-2548	FAIR	Instruction specifies the exact -a/--answers-file forwarding bug and the graded F2P test only checks that CLI behavior.
+h12-deepset-ai-haystack-9897	FAIR	Requested run_async methods on FilterRetriever and AutoMergingRetriever are explicit and tests mirror existing sync behavior.
+h12-getmoto-moto-9727	FAIR	Instruction clearly specifies numeric ExclusiveStartKey equality and 4-item pagination repro; test asserts only that exact behavior.
+h12-getmoto-moto-9549	FAIR	Instruction reproduces Route53 KeyError on deleting a missing tag; test checks standard AWS no-op via boto3 without brittle assertions.
+h12-kubeflow-pipelines-12414	FAIR	Repro shows set_container_image in ParallelFor; test checks existing compiler conventions (comp-for-loop, base_image, pipelinechannel).
+h12-microsoft-fabric-cicd-844	UNFAIR	Issue only asks to fix duplicate logicalId error, but an F2P test also requires skipping DEFAULT_GUID in private _replace_logical_ids.
+h12-newton-physics-newton-3190	FAIR	Tests only assert ViewerFile.is_running() is True before close() and False after close(), matching the issue unambiguously.
+h12-open-telemetry-opentelemetry-python-4862	FAIR	Fork-safe reset behavior is explicit; test_processor_gc checks GC non-regression after shutdown (requires weakref in fork hook).
+h12-open-telemetry-opentelemetry-python-4934	UNFAIR	Hidden test requires standalone BoundedList.__deepcopy__ in test_util.py, a class not mentioned in instruction.md.
+h12-pipecat-ai-pipecat-4553	FAIR	Test only checks ProtobufFrameSerializer roundtrip of InterruptionFrame, matching the issue without asserting unstated proto details.
+h12-piskvorky-smart-open-923	FAIR	Tests check no extra GET/download on forward seek within buffer for http and azure, matching the [http/azure/s3] issue scope.
+h12-pyinfra-dev-pyinfra-1853	FAIR	Tests verify HiddenValue in make_unix_command _env masks values while preserving raw quoting, following existing repo conventions.
+h12-pytest-dev-pyfakefs-1269	UNFAIR	Hidden test omits the reported TextIOWrapper reproducer and asserts unstated writable() behavior in read mode alongside readable().
+h12-python-wheel-build-fromager-875	FAIR	Tests directly verify allowing duplicates in requirements.txt while keeping constraints.txt uniqueness and pre-existing CLI messages.
+h12-qbraid-pyqasm-306	FAIR	All five new tests check enclosing-scope classical register measurements inside box blocks, directly matching the explicit specification.
+h12-reata-sqllineage-748	FAIR	The single new test directly mirrors the existing MERGE subquery column-lineage test for the tsql dialect, matching the issue.
+h12-sqlfluff-sqlfluff-7305	FAIR	Test only checks parse_string flags CAST('4.0' AS FLOAT) in BigQuery, matching the issue's recommended DatatypeSegment parser fix.
+h12-tobymao-sqlglot-7640	UNFAIR	Issue scopes to SQLite WINDOW-without-FROM, but test requires 5 other dialects plus unstated implicit-alias preservation for WINDOW.
+h12-sympy-sympy-28662	FAIR	Tests only check existing public is_isomorphic on finite FpGroups matching the exact cases and bug described in the issue.
+h12-tox-dev-tox-3904	UNFAIR	Issue only describes INI multiline factors in factor.py, but F2P tests also require TOML replace-if factor ISA precedence.
+h12-unit8co-darts-3151	FAIR	Hidden tests verify the exact dropna, bfill, and 0.0 outputs enumerated in the issue with no unstated names or messages.
+h12-zarr-developers-virtualizarr-1029	FAIR	Issue specifies the exact nrefs() accessor method and counting semantics; test checks vds.vz.nrefs() returning 1 and 0.
+h12-idaholab-montepy-929	BROKEN	Verifier collapses all 7 F2P cases into one [1 prefix; already-uppercase cases (1 SO 0.0, 1 PZ 0.0) satisfy it even on unfixed base code.
+h12-pyinfra-dev-pyinfra-1574	FAIR	Issue explicitly specifies stripping inline # comments from ssh config lines; hidden test checks IdentityFile, User, and Port cleanly.
+h12-zauberzeug-nicegui-5541	FAIR	Issue states wildcard routing omits PageArguments.query_parameters with repro; test checks query_parameters on sub_pages(show_404=False).
+h12-databricks-dbt-databricks-1429	FAIR	Suppressing warning for non-Iceberg models naturally short-circuits file_format_clause; minor risk from trapping getattr vs __bool__.
