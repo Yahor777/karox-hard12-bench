@@ -152,6 +152,7 @@ jobs:
           find "$W/jobs" -name '*.log' -size +20M -delete 2>/dev/null || true
           cp -r "$W/jobs" out/ 2>/dev/null || true
           cp "$W/audit/audit.jsonl" "out/audit-${{ matrix.n }}-${{ matrix.armname }}.jsonl" 2>/dev/null || true
+          cp "$W/harbor_failures.txt" "out/harbor_failures-${{ matrix.n }}-${{ matrix.armname }}.txt" 2>/dev/null || true
           mkdir -p out/gw && tail -200 "$W/logs/litellm.log" > out/gw/litellm-tail.log 2>/dev/null || true
           cp "$W/logs/vmstat.log" out/gw/ 2>/dev/null || true
           cp "$W/logs/cstats.log" out/gw/ 2>/dev/null || true
@@ -180,6 +181,7 @@ jobs:
           mkdir -p merged/jobs
           for d in arts/trial-*/; do cp -r "$d"jobs/* merged/jobs/ 2>/dev/null || true; done
           cat arts/trial-*/audit-*.jsonl > merged/audit.jsonl 2>/dev/null || touch merged/audit.jsonl
+          cat arts/trial-*/harbor_failures-*.txt > merged/harbor_failures.txt 2>/dev/null || rm -f merged/harbor_failures.txt
           # Every run: solves from the verifier reward, list-price cost, and a problems table.
           python3 scripts/run_report.py merged/jobs merged/audit.jsonl merged/RUN_REPORT "$UPSTREAM"
           cat merged/RUN_REPORT.md >> "$GITHUB_STEP_SUMMARY"

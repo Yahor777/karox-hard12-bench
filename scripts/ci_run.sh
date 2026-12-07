@@ -118,7 +118,12 @@ for i in "${!DIRS[@]}"; do
     HARD12_KARO_WHEEL="$ROOT/wheels/karox_runtime-5.0.0-py3-none-any.whl" \
     python3 "$ROOT/scripts/hard12_render_job.py" "$TASKDIR" "$WORK/tasks/$TASK" "$WORK/job.json"
   echo "== $LABEL start $(date -u +%FT%TZ)"
-  harbor run --config "$WORK/job.json" --job-name "$LABEL" -o "$WORK/jobs" -q || echo "harbor rc=$?"
+  HARBOR_RC=0
+  harbor run --config "$WORK/job.json" --job-name "$LABEL" -o "$WORK/jobs" -q || HARBOR_RC=$?
+  if [ "$HARBOR_RC" -ne 0 ]; then
+    echo "harbor rc=$HARBOR_RC"
+    printf '%s\t%s\n' "$LABEL" "$HARBOR_RC" >> "$WORK/harbor_failures.txt"
+  fi
   echo "== $LABEL done $(date -u +%FT%TZ)"
   grep -rh "" "$WORK/jobs/$LABEL"/*/verifier/reward.txt 2>/dev/null || true
   if [ -s "$ABORT" ]; then echo "WATCHDOG_ABORT: $(cat "$ABORT")"; exit 1; fi
