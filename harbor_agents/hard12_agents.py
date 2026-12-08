@@ -302,3 +302,66 @@ class ClaudeCode(BaseInstalledAgent):
             "2>&1 </dev/null | stdbuf -oL tee /logs/agent/claude-code.jsonl; "
             "chmod -R a+rX /logs/agent/claude-home /logs/agent/claude-code.jsonl 2>/dev/null; true"))
 
+
+
+MUSE_VERSION = "1.4.28-R10562.1"
+MUSE_SHA256 = "987080744b3928c3dd9b6ad1165632991b089c044609af7daec1efcd303d4202"  # muse-x86-linux
+MUSE_URL = ("https://lookaside.facebook.com/lookaside/muse/download/"
+            f"?channel=muse&version={MUSE_VERSION}&file=muse-x86-linux")
+
+
+def muse_settings() -> str:
+    """~/.config/muse/settings.json: the gateway as the endpoint, no web tools, no telemetry."""
+    return json.dumps({
+        "schema_version": 1,
+        "endpoint_transport": {"base_url": GATEWAY_BASE},
+        "telemetry": {"enabled": False},
+        "tools": {"web_search": {"mode": "off"}, "web_fetch": {"enabled": False}},
+        "contributor_mode_enabled": False,
+    })
+
+
+class MuseCode(BaseInstalledAgent):
+    """Meta Muse Code (official release binary, pinned + checksum), headless `muse exec`,
+    pointed at the same gateway alias scheme as the other arms. The gateway key is passed
+    as META_API_KEY; no Meta credential enters the container."""
+
+    ALIAS = "hard12-muse_code"
+    SUPPORTS_ATIF = False
+
+    @staticmethod
+    @override
+    def name() -> str:
+        return "muse-code-hard12"
+
+    @override
+    def get_version_command(self) -> str | None:
+        return "muse --version"
+
+    @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        await self.ensure_system_dependencies(environment, ("curl", "bash", "coreutils"))
+        await self.exec_as_agent(environment, command=(
+            "set -euo pipefail; mkdir -p \"$HOME/.local/bin\"; "
+            f"curl -fsSL --retry 3 -o \"$HOME/.local/bin/muse\" {shlex.quote(MUSE_URL)}; "
+            f"echo '{MUSE_SHA256}  '\"$HOME/.local/bin/muse\" | sha256sum -c -; "
+            "chmod +x \"$HOME/.local/bin/muse\"; \"$HOME/.local/bin/muse\" --version"))
+
+    @override
+    async def run(self, instruction: str, environment: BaseEnvironment,
+                  context: AgentContext) -> None:
+        env = {"META_API_KEY": _gateway_key(self), "MUSE_MODEL": self.ALIAS,
+               "MUSE_ENABLE_WEB_TOOLS": "0", "MUSE_WEB_SEARCH_MODE": "off",
+               "MUSE_TRANSPORT_TRACE": "1"}
+        settings = shlex.quote(muse_settings())
+        await self.exec_as_agent(environment, env=env, command=(
+            'export PATH="$HOME/.local/bin:$PATH"; mkdir -p "$HOME/.config/muse" /logs/agent/muse; '
+            f"printf '%s' {settings} > \"$HOME/.config/muse/settings.json\"; "
+            f"printf '%s' {shlex.quote(instruction)} > /tmp/muse-prompt.md; "
+            "{ muse --help; muse exec --help; muse config status; } >/logs/agent/muse/help.txt 2>&1; "
+            f"muse exec --model {self.ALIAS} --yolo --trust-workspace --disable-approval "
+            "--approval-judge off --json --prompt-file /tmp/muse-prompt.md "
+            "</dev/null 2>/logs/agent/muse/stderr.txt "
+            "| stdbuf -oL tee /logs/agent/muse.jsonl; "
+            'cp -r "$HOME/.local/share/muse" "$HOME/.config/muse" /logs/agent/muse/ 2>/dev/null; '
+            "chmod -R a+rX /logs/agent/muse /logs/agent/muse.jsonl 2>/dev/null; true"))

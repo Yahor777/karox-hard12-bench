@@ -24,7 +24,8 @@
     "hard12-opencode_v2": "opencode_v2",
     "hard12-deepseek_harness": "deepseek_harness",
     "hard12-codex": "codex",
-    "claude-haiku-5-5": "claude_code"
+    "claude-haiku-5-5": "claude_code",
+    "hard12-muse_code": "muse_code"
   },
   "evidence": "D-026 dev lane, NOT the D-022 bench model: GLM-5.3-Flash (fp8, 1M context, always reasons, reasoning_effort low/high/max) served free by FreeInference (Harvard SEAS); $80/day quota, 2 concurrent requests per key; prompts are logged for research. Probed 2026-11-15: two-turn tool calls, reasoning_content and reasoning_effort=max accepted."
 }

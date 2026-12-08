@@ -9,5 +9,6 @@ ARM = {
     "deepseek-harness-hard12": "deepseek_harness",
     "codex-hard12": "codex",
     "claude-code-hard12": "claude_code",
+    "muse-code-hard12": "muse_code",
     "oracle": "oracle",
 }

@@ -125,6 +125,12 @@ def request_shape(data: Any) -> dict:
     return shape
 
 
+def _responses_arm(arm: str | None, call_type: Any) -> bool:
+    """Arms whose Responses API requests LiteLLM bridges to a chat upstream: codex always;
+    muse_code only when it really speaks the Responses API (its chat requests pass as sent)."""
+    return arm == "codex" or (arm == "muse_code" and "respon" in str(call_type))
+
+
 def responses_request_for_chat_upstream(data: dict) -> list[str]:
     """The `codex` arm speaks the Responses API to upstreams that only serve chat
     completions. Two things in its requests have no form there: the `developer` role
@@ -312,7 +318,7 @@ class RaceAudit(CustomLogger):
                                                    "reasoning_effort", "reasoning", "thinking") if k in data}
             meta["race_requested_params"] = json.dumps(requested, default=str)[:400]
             meta["race_call_type"] = str(call_type)
-        if ALIASES.get(alias) == "codex":  # the other arms' requests are not looked at here
+        if _responses_arm(ALIASES.get(alias), call_type):  # the other arms' requests are not looked at here
             try:
                 shape = request_shape(data)
                 shape["changed"] = responses_request_for_chat_upstream(data)
@@ -325,7 +331,7 @@ class RaceAudit(CustomLogger):
     async def async_pre_call_deployment_hook(self, kwargs: dict, call_type):  # noqa: ANN001
         kwargs = enforce_profile(kwargs)
         try:  # the codex arm only; every other arm's request leaves as it came
-            if ALIASES.get(_deployment_alias(kwargs) or "") == "codex":
+            if _responses_arm(ALIASES.get(_deployment_alias(kwargs) or ""), call_type):
                 chat_request_for_plain_upstream(kwargs)
         except Exception:  # noqa: BLE001 - a fault of this adapter must not refuse a request
             pass

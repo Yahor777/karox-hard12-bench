@@ -25,7 +25,8 @@
     "hard12-deepseek_harness": "deepseek_harness",
     "hard12-karox6b": "karox6b",
     "claude-haiku-5-5": "claude_code",
-    "hard12-codex": "codex"
+    "hard12-codex": "codex",
+    "hard12-muse_code": "muse_code"
   },
   "evidence": "Stealth lane: stealth/tinsel-alpha on OpenRouter ($0 while in stealth). Overnight harness comparison only."
 }
