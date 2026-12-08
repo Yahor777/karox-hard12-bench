@@ -9,3 +9,9 @@ Sets: night60 first, then rest68 as the replication. Endpoint: solved attempts k
 INFRA/MISSING reported separately). Earlier lesson: single-run gains <= +5 are noise.
 GO = net >= +6 on night60 AND net > 0 on the rest68 replication, with wall per attempt <= 1.10x.
 NO-GO = net <= 0 on night60. Anything else: one more replication before deciding.
+
+## AB3 (gore777): candidate c1 wheel karox6-6.0.0b3.dev2 (KaroX cand/c1 b3aaff1) vs 6.0.0b3.dev1
+c1 = (a) a contentless final reply ("...", empty) gets a continue notice, at most twice; (b) the agent's bash
+commands run with pipefail (exit 141 annotated). Motivation: loss analysis (ana/a1-a4): 1/255 trajectories
+abandoned with "...", and 901 pipeline commands in 64% of trajectories showed failing output with exit 0.
+Same GO/NO-GO rule as AB1/AB2 (night60 then rest68 replication, net >= +6 then > 0, wall <= 1.10x).
