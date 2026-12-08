@@ -15,3 +15,11 @@ c1 = (a) a contentless final reply ("...", empty) gets a continue notice, at mos
 commands run with pipefail (exit 141 annotated). Motivation: loss analysis (ana/a1-a4): 1/255 trajectories
 abandoned with "...", and 901 pipeline commands in 64% of trajectories showed failing output with exit 0.
 Same GO/NO-GO rule as AB1/AB2 (night60 then rest68 replication, net >= +6 then > 0, wall <= 1.10x).
+
+## AB4 (kar0777): `--review` (existing fresh-context, evidence-verified reviewer before the final answer)
+Wheel 6.0.0b3.dev1 in both arms; karox6b adds `--review`. Motivation: second loss analysis (video/ana2 b1-b4, 4
+independent SWE-2.1 reports over 192 attempts): KaroX losses are wrong/incomplete readings of a stated requirement that
+its own self-written checks then confirm; no timeouts, guard misfires or model errors; all four reports rank an
+independent reviewer first (expected flips 2/11..8/12 per slice, none for perception tasks). Earlier --review was
+NO-GO on a paid lane with a known guard race; this re-test is free. Same GO/NO-GO rule (night60 net >= +6, rest68
+net > 0, wall per attempt <= 1.10x); also report wall and calls, since review adds up to 300 s per finish.
