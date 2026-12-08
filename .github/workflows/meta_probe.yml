@@ -1,5 +1,8 @@
 name: meta_probe
 on:
+  push:
+    branches: [devin/bench]
+    paths: [".github/workflows/meta_probe.yml", "scripts/meta_limit_probe.py"]
   workflow_dispatch:
     inputs:
       model:
