@@ -1,0 +1,17 @@
+name: meta_probe
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Meta Model API model id"
+        default: "muse-ember-1.1"
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe limits
+        env:
+          META_API_KEY: ${{ secrets.META_API_KEY }}
+        run: python3 scripts/meta_limit_probe.py "${{ inputs.model || 'muse-ember-1.1' }}"
